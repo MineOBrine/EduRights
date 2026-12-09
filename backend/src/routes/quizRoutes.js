@@ -1,13 +1,16 @@
 const express = require("express");
 const requireAuth = require("../middleware/auth");
-const { getQuizByModule, submitQuiz } = require("../controllers/quizController");
+const { getQuiz, answerQuestion, submitQuiz } = require("../controllers/quizController");
 
 const router = express.Router();
 
-// GET /api/quizzes/:moduleId — public, same as module browsing
-router.get("/:moduleId", getQuizByModule);
+// GET  /api/quizzes/:moduleId/:storySlug           questions (no answers)
+router.get("/:moduleId/:storySlug", getQuiz);
 
-// POST /api/quizzes/:moduleId/submit — requires auth, updates the user
-router.post("/:moduleId/submit", requireAuth, submitQuiz);
+// POST /api/quizzes/:moduleId/:storySlug/answer    feedback for one question
+router.post("/:moduleId/:storySlug/answer", requireAuth, answerQuestion);
+
+// POST /api/quizzes/:moduleId/:storySlug/submit    score + points (first completion only)
+router.post("/:moduleId/:storySlug/submit", requireAuth, submitQuiz);
 
 module.exports = router;
