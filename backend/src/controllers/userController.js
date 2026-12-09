@@ -1,88 +1,124 @@
-const mongoose = require("mongoose");
 const User = require("../models/User");
 const Module = require("../models/Module");
 const asyncHandler = require("../utils/asyncHandler");
-
-// PATCH /api/users/progress
-//
-// The SRS describes this as "update a user's progress, including
-// points, level and badges" — but points/level/badges/score are all
-// derived server-side from quiz submissions (see quizController.js's
-// submitQuiz + gamificationService.applyProgress) and must never be
-// accepted from the client directly. That leaves nothing legitimate
-// for a client-driven "progress patch" to set on those fields.
-//
-// So this endpoint's actual job is: record which module the user is
-// currently viewing/working on (lastVisitedModule), useful for a
-// "continue where you left off" dashboard widget. It then returns the
-// user's current authoritative progress state (points/level/badges)
-// as the response, without ever writing to them from request input.
-//
-// Body: { moduleId: "<id>" }
-const updateProgress = asyncHandler(async (req, res) => {
-  const { moduleId } = req.body;
-
-  if (!moduleId || !mongoose.isValidObjectId(moduleId)) {
-    const err = new Error("A valid moduleId is required");
-    err.status = 400;
-    throw err;
-  }
-
-  const moduleExists = await Module.exists({ _id: moduleId });
-  if (!moduleExists) {
-    const err = new Error("Module not found");
-    err.status = 404;
-    throw err;
-  }
-
-  // req.userId is set by requireAuth (see middleware/auth.js)
-  const user = await User.findById(req.userId);
-  if (!user) {
-    const err = new Error("User not found");
-    err.status = 404;
-    throw err;
-  }
-
-  user.lastVisitedModule = {
-    moduleId,
-    visitedAt: new Date(),
-  };
-
-  await user.save();
-
-  res.json({
-    lastVisitedModule: user.lastVisitedModule,
-    points: user.points,
-    level: user.level,
-    badges: user.badges,
-  });
-});
+const BADGE_RULES = require("../config/badgeRules");
+const { storyKey } = require("../services/progressStats");
+const {
+  levelForPoints,
+  POINTS_PER_LEVEL,
+  dayKey,
+  shiftKey,
+} = require("../services/gamificationService");
 
 // GET /api/users/completed
-//
-// Returns the authenticated user's completedModules, populated with
-// basic module info so the frontend can render a "completed topics"
-// list and let the user reopen any of them (AC-05) without a second
-// round trip per module.
-const getCompletedModules = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.userId).populate({
-    path: "completedModules.moduleId",
-    select: "title topic order",
-  });
-
+// Feeds the Scenarios, Profile and My Progress pages.
+const getCompleted = asyncHandler(async (req, res) => {
+  const [user, modules] = await Promise.all([
+    User.findById(req.userId),
+    Module.find().sort({ order: 1 }).lean(),
+  ]);
   if (!user) {
     const err = new Error("User not found");
     err.status = 404;
     throw err;
   }
 
-  const completed = user.completedModules.map((cm) => ({
-    module: cm.moduleId, // populated { _id, title, topic, order }
-    score: cm.score,
-    completedAt: cm.completedAt,
-  }));
+  const byStory = new Map(
+    user.completedModules.map((cm) => [storyKey(cm.moduleId, cm.storySlug), cm])
+  );
 
-  res.json({ completedModules: completed });
+  let storiesCompleted = 0,
+    totalStories = 0,
+    answersRight = 0,
+    perfectScores = 0,
+    percentSum = 0,
+    modulesCompleted = 0;
+
+  // Built by walking existing modules and stories, so completions whose story
+  // was deleted are ignored everywhere, totals included.
+  const modulesOut = modules.map((m) => {
+    const stories = [...(m.stories || [])]
+      .sort((a, b) => a.order - b.order)
+      .map((s) => {
+        totalStories++;
+        const cm = byStory.get(storyKey(m._id, s.slug));
+        if (!cm) {
+          return { slug: s.slug, title: s.title, icon: s.icon, status: "not_played", bestPercent: null };
+        }
+        const pct =
+          cm.totalQuestions > 0 ? Math.round((cm.correctCount / cm.totalQuestions) * 100) : 0;
+        storiesCompleted++;
+        answersRight += cm.correctCount || 0;
+        percentSum += pct;
+        if (cm.totalQuestions > 0 && cm.correctCount === cm.totalQuestions) perfectScores++;
+        return { slug: s.slug, title: s.title, icon: s.icon, status: "completed", bestPercent: pct };
+      });
+
+    const done = stories.filter((s) => s.status === "completed").length;
+    const completed = stories.length > 0 && done === stories.length;
+    if (completed) modulesCompleted++;
+
+    return {
+      moduleId: m._id,
+      topicKey: m.topicKey,
+      title: m.title,
+      icon: m.icon,
+      unlockLevel: m.unlockLevel,
+      locked: user.level < m.unlockLevel, // locked modules are still listed
+      storiesCompleted: done,
+      storyCount: stories.length,
+      completed,
+      stories,
+    };
+  });
+
+  const points = user.points;
+  const level = levelForPoints(points);
+  const pointsIntoLevel = points - (level - 1) * POINTS_PER_LEVEL;
+
+  const days = new Set((user.learningDays || []).map(dayKey));
+  const today = dayKey(new Date());
+  const yesterday = shiftKey(today, -1);
+  const last7Days = [];
+  for (let i = 6; i >= 0; i--) {
+    const date = shiftKey(today, -i);
+    last7Days.push({ date, learned: days.has(date) });
+  }
+
+  const ctx = { modules };
+  const badges = BADGE_RULES.map((r) => {
+    const earned = user.badges.includes(r.id);
+    return {
+      id: r.id,
+      name: r.name,
+      description: r.description,
+      target: r.target,
+      progress: earned ? r.target : Math.min(r.progress(user, ctx), r.target),
+      earned,
+    };
+  });
+
+  res.json({
+    level: { level, points, pointsIntoLevel, pointsToNextLevel: POINTS_PER_LEVEL - pointsIntoLevel },
+    totals: {
+      storiesCompleted,
+      totalStories,
+      modulesCompleted,
+      totalModules: modules.length,
+      averageScorePercent: storiesCompleted ? Math.round(percentSum / storiesCompleted) : null,
+      answersRight,
+      perfectScores,
+    },
+    streak: {
+      // A streak not continued today or yesterday is broken, so show 0.
+      current: days.has(today) || days.has(yesterday) ? user.currentStreak || 0 : 0,
+      best: user.bestStreak || 0,
+      daysLearned: days.size,
+      last7Days,
+    },
+    badges,
+    modules: modulesOut,
+  });
 });
 
-module.exports = { updateProgress, getCompletedModules };
+module.exports = { getCompleted };
