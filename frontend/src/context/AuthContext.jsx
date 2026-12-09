@@ -1,27 +1,119 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
+
+const USERS = "edurights-users";
+const SESSION = "edurights-session";
+// DEMO ONLY: this admin is created on first run. Change the password after logging in,
+// and move accounts and roles to your backend before going live.
+const DEFAULT_ADMIN = { name: "Admin", email: "admin@edurights.local", password: "Admin@123" };
+
+const read = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
+const newId = () => crypto.randomUUID?.() ?? String(Date.now() + Math.random());
+const strip = ({ password, ...safe }) => safe; // never hand passwords to the UI
+
+function loadUsers() {
+  const users = read(USERS, []).map((u) => ({ role: "user", ...u }));
+  if (!users.some((u) => u.role === "admin")) {
+    users.push({ id: newId(), ...DEFAULT_ADMIN, role: "admin", avatar: "🛡️", createdAt: Date.now() });
+    localStorage.setItem(USERS, JSON.stringify(users));
+  }
+  return users;
+}
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
+  const [users, setUsers] = useState(loadUsers);
+  const [session, setSession] = useState(() => read(SESSION, null)?.id ?? null);
 
-  const login = (userData, token) => {
-    localStorage.setItem("token", token);
-    setUser(userData);
+  const current = users.find((u) => u.id === session);
+  const user = useMemo(() => (current ? strip(current) : null), [current]);
+  const publicUsers = useMemo(() => users.map(strip), [users]);
+
+  const save = (next) => { localStorage.setItem(USERS, JSON.stringify(next)); setUsers(next); };
+  const startSession = (id) => { localStorage.setItem(SESSION, JSON.stringify({ id })); setSession(id); };
+
+  const signup = ({ name, email, password, requestedRole }) => {
+    const mail = email.trim().toLowerCase();
+    if (users.some((u) => u.email === mail)) throw new Error("An account with this email already exists.");
+    const wantsAdmin = requestedRole === "admin";
+    // role is ALWAYS "user" at public sign-up; an admin must approve the request
+    const u = {
+      id: newId(), name: name.trim(), email: mail, password, avatar: "🦉",
+      role: "user", adminRequest: wantsAdmin ? "pending" : null, createdAt: Date.now(),
+    };
+    save([...users, u]);
+    startSession(u.id);
+    return { adminRequestPending: wantsAdmin };
   };
 
-  const logout = () => {
-    localStorage.removeItem("token");
-    setUser(null);
+  const login = ({ email, password }) => {
+    const u = users.find((x) => x.email === email.trim().toLowerCase() && x.password === password);
+    if (!u) throw new Error("Wrong email or password.");
+    startSession(u.id);
+  };
+
+  const logout = () => { localStorage.removeItem(SESSION); setSession(null); };
+
+  // players can change their own name/avatar only, never their role or admin request
+  const updateProfile = (patch) => {
+    const { role, adminRequest, ...safe } = patch;
+    save(users.map((u) => (u.id === session ? { ...u, ...safe } : u)));
+  };
+
+  // ---------- admin actions (the single place to swap for backend calls later) ----------
+  const requireAdmin = () => { if (user?.role !== "admin") throw new Error("Admins only."); };
+  const adminCount = () => users.filter((u) => u.role === "admin").length;
+
+  const checkBasics = ({ name, email }, id) => {
+    const mail = email.trim().toLowerCase();
+    if (name.trim().length < 2) throw new Error("Please enter a name.");
+    if (!mail) throw new Error("Please enter an email.");
+    if (users.some((u) => u.id !== id && u.email === mail)) throw new Error("Another account already uses this email.");
+    return mail;
+  };
+
+  const adminAddUser = (f) => {
+    requireAdmin();
+    const mail = checkBasics(f);
+    if (!f.password || f.password.length < 6) throw new Error("Password must be at least 6 characters.");
+    save([...users, { id: newId(), name: f.name.trim(), email: mail, password: f.password, avatar: "🦉", role: f.role, createdAt: Date.now() }]);
+  };
+
+  const adminUpdateUser = (id, f) => {
+    requireAdmin();
+    const mail = checkBasics(f, id);
+    if (f.password && f.password.length < 6) throw new Error("Password must be at least 6 characters.");
+    const target = users.find((u) => u.id === id);
+    if (target.role === "admin" && f.role !== "admin" && adminCount() === 1) throw new Error("There must be at least one admin.");
+    save(users.map((u) => (u.id === id
+      ? { ...u, name: f.name.trim(), email: mail, role: f.role, ...(f.password ? { password: f.password } : {}) }
+      : u)));
+  };
+
+  const adminDeleteUser = (id) => {
+    requireAdmin();
+    if (id === session) throw new Error("You can't delete your own account.");
+    const target = users.find((u) => u.id === id);
+    if (target?.role === "admin" && adminCount() === 1) throw new Error("You can't delete the last admin.");
+    localStorage.removeItem(`edurights-save:${id}`); // also removes their game progress
+    save(users.filter((u) => u.id !== id));
+  };
+
+  // approve or reject a pending "I want to be an admin" request
+  const adminReviewRequest = (id, approve) => {
+    requireAdmin();
+    const target = users.find((u) => u.id === id);
+    if (!target || target.adminRequest !== "pending") throw new Error("No pending request for this user.");
+    save(users.map((u) => (u.id === id
+      ? { ...u, role: approve ? "admin" : u.role, adminRequest: approve ? "approved" : "rejected" }
+      : u)));
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout }}>
+    <AuthContext.Provider value={{ user, users: publicUsers, signup, login, logout, updateProfile, adminAddUser, adminUpdateUser, adminDeleteUser, adminReviewRequest }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
-export function useAuth() {
-  return useContext(AuthContext);
-}
+export const useAuth = () => useContext(AuthContext);
