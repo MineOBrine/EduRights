@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { modules } from "../data/modules";
+import { useModules } from "../context/ModulesContext";
 import { useGame } from "../context/GameContext";
 import ProgressBar from "../components/ProgressBar";
 import Card from "../components/Card";
@@ -7,7 +7,20 @@ import AchievementGrid from "../components/AchievementGrid";
 
 export default function Home() {
   const nav = useNavigate();
+  const { modules, loading, error, reload } = useModules();
   const { name, level, points, badges, progress, moduleStats, showLocked } = useGame();
+
+  if (loading) {
+    return <div className="screen"><p>Loading your scenarios…</p></div>;
+  }
+  if (error) {
+    return (
+      <div className="screen">
+        <div className="error" role="alert">{error}</div>
+        <button className="btn" onClick={reload}>Try again</button>
+      </div>
+    );
+  }
 
   // find the first unlocked story the player hasn't finished
   let cont = null;
