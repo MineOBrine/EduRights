@@ -1,4 +1,5 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import api from "../api/axios";
 
 const AuthContext = createContext(null);
 
@@ -97,6 +98,26 @@ export function AuthProvider({ children }) {
     setSession(null);
     setBackendUser(null);
   };
+
+  // On app start: refresh the backend user so level and points are never stale.
+  // A 401 means the token is invalid or expired, so log the user out.
+  useEffect(() => {
+    const saved = read(BACKEND_USER, null);
+    if (!localStorage.getItem("token") || !saved) return;
+    let cancelled = false;
+    api.get("/users/me")
+      .then(({ data }) => {
+        if (cancelled) return;
+        const next = { role: "player", ...saved, ...data.user };
+        localStorage.setItem(BACKEND_USER, JSON.stringify(next));
+        setBackendUser(next);
+      })
+      .catch((ex) => {
+        if (!cancelled && ex.response?.status === 401) logout();
+      });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // players can change their own name/avatar only, never their role or admin request
   const updateProfile = (patch) => {
