@@ -21,6 +21,21 @@ export default function Home() {
     if (cont) break;
   }
 
+  // ---------- quest button text, built from the player's progress ----------
+  const hasStarted = Object.keys(progress).length > 0;
+  let quest = null;
+  if (cont) {
+    const theme = cont.m.title.replace(/^Right to /i, ""); // "Right to Safety" -> "Safety"
+    const doneInModule = moduleStats(cont.m).done;
+    if (!hasStarted) {
+      quest = { tag: "🌟 Your adventure begins!", main: `Unlock the ${theme} Quest` };
+    } else if (doneInModule === 0) {
+      quest = { tag: "🗝️ New quest unlocked!", main: `Enter the ${theme} Quest` };
+    } else {
+      quest = { tag: "🔥 Quest in progress", main: `Continue the ${theme} Quest` };
+    }
+  }
+
   return (
     <div className="screen">
       <section className="hero">
@@ -28,7 +43,20 @@ export default function Home() {
           <h1>Hi, {name}! 👋</h1>
           <p>Ready for today's mission?</p>
           {cont
-            ? <Link className="btn yellow" to={`/story/${cont.m.id}/${cont.s.id}`}>Continue: {cont.s.title} →</Link>
+            ? (
+              <Link
+                className="btn yellow quest-btn"
+                to={`/story/${cont.m.id}/${cont.s.id}`}
+                title={`Next scene: ${cont.s.title}`}
+              >
+                <span className="quest-icon" aria-hidden="true">{cont.m.emoji}</span>
+                <span className="quest-text">
+                  <small>{quest.tag}</small>
+                  <strong>{quest.main}</strong>
+                </span>
+                <span className="quest-go" aria-hidden="true">→</span>
+              </Link>
+            )
             : <b>All unlocked stories complete! 🎉</b>}
         </div>
         <div className="hero-level">

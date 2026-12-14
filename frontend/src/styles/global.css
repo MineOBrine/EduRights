@@ -423,3 +423,50 @@ body.admin-theme::before{background:
 .admin-theme .help-banner,.admin-theme .req-note{border-color:#BFDCD6}
 .admin-theme .tbl tr:hover td{background:#F2FAF8}
 .admin-theme button.card:hover,.admin-theme a.card:hover{box-shadow:0 12px 22px rgba(15,118,110,.18)}
+/* ---------- Quest button (Home hero) ---------- */
+.hero .quest-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 22px;
+  text-align: left;
+  animation: quest-float 2.6s ease-in-out infinite;
+}
+.quest-icon {
+  font-size: 1.8rem;
+  line-height: 1;
+}
+.quest-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.quest-text small {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.quest-text strong {
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+.quest-go {
+  font-size: 1.4rem;
+  font-weight: 800;
+  transition: transform 0.15s;
+}
+.hero .quest-btn:hover .quest-go {
+  transform: translateX(5px);
+}
+.hero .quest-btn:hover {
+  animation-play-state: paused;
+}
+@keyframes quest-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero .quest-btn { animation: none; }
+}
