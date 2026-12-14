@@ -1,5 +1,5 @@
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { modules } from "../data/modules";
+import { useModules } from "../context/ModulesContext";
 import { useGame } from "../context/GameContext";
 import ProgressBar from "../components/ProgressBar";
 import Card from "../components/Card";
@@ -7,7 +7,21 @@ import Card from "../components/Card";
 export default function Hub() {
   const { moduleId } = useParams();
   const nav = useNavigate();
+  const { modules, loading, error, reload } = useModules();
   const { level, progress, moduleStats } = useGame();
+
+  if (loading) {
+    return <div className="screen"><p>Loading…</p></div>;
+  }
+  if (error) {
+    return (
+      <div className="screen">
+        <div className="error" role="alert">{error}</div>
+        <button className="btn" onClick={reload}>Try again</button>
+      </div>
+    );
+  }
+
   const mod = modules.find((m) => m.id === moduleId);
   if (!mod || level < mod.unlockLevel) return <Navigate to="/scenarios" replace />;
   const { done, total } = moduleStats(mod);

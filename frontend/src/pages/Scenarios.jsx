@@ -1,11 +1,24 @@
 import { useNavigate } from "react-router-dom";
-import { modules } from "../data/modules";
+import { useModules } from "../context/ModulesContext";
 import { useGame } from "../context/GameContext";
 import ProgressBar from "../components/ProgressBar";
 
 export default function Scenarios() {
   const nav = useNavigate();
+  const { modules, loading, error, reload } = useModules();
   const { level, points, progress, moduleStats, showLocked } = useGame();
+
+  if (loading) {
+    return <div className="screen"><p>Loading scenarios…</p></div>;
+  }
+  if (error) {
+    return (
+      <div className="screen">
+        <div className="error" role="alert">{error}</div>
+        <button className="btn" onClick={reload}>Try again</button>
+      </div>
+    );
+  }
 
   const totalStories = modules.reduce((n, m) => n + m.stories.length, 0);
   const doneStories = modules.reduce((n, m) => n + moduleStats(m).done, 0);
@@ -19,7 +32,7 @@ export default function Scenarios() {
           <b>{doneStories} of {totalStories} scenarios completed</b>
           <p className="note">Level {level} · {points} points · {modules.length} modules</p>
         </div>
-        <ProgressBar value={(doneStories / totalStories) * 100} />
+        <ProgressBar value={totalStories ? (doneStories / totalStories) * 100 : 0} />
       </div>
 
       {modules.map((m) => {
@@ -44,7 +57,7 @@ export default function Scenarios() {
               <div className="txt">
                 <h2>{m.title}</h2>
                 <p>{locked ? `Unlocks at Level ${m.unlockLevel}` : `${done} of ${total} scenarios done`}</p>
-                <ProgressBar value={(done / total) * 100} />
+                <ProgressBar value={total ? (done / total) * 100 : 0} />
               </div>
               <span className="tag">{status}</span>
             </div>
