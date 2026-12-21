@@ -15,6 +15,7 @@ import Profile from "./pages/Profile";
 import Progress from "./pages/Progress";
 import Help from "./pages/Help";
 import Feedback from "./pages/Feedback";
+import KnowledgeHub from "./pages/KnowledgeHub";
 import Admin from "./pages/Admin";
 import AdminUser from "./pages/AdminUser";
 import AdminUsers from "./pages/AdminUsers";
@@ -41,7 +42,7 @@ export default function App() {
   const { user } = useAuth();
   const isPlayer = user && user.role !== "admin";
 
-  // NEW: adds the "admin-theme" class to <body> only while an admin is logged in
+  // adds the "admin-theme" class to <body> only while an admin is logged in
   useEffect(() => {
     document.body.classList.toggle("admin-theme", user?.role === "admin");
   }, [user?.role]);
@@ -65,6 +66,7 @@ export default function App() {
         <Route path="/play/:moduleId/:storyId" element={<PlayerOnly><Play /></PlayerOnly>} />
         <Route path="/progress" element={<PlayerOnly><Progress /></PlayerOnly>} />
         <Route path="/profile" element={<PlayerOnly><Profile /></PlayerOnly>} />
+        <Route path="/knowledge" element={<PlayerOnly><KnowledgeHub /></PlayerOnly>} />
         <Route path="/help" element={<PlayerOnly><Help /></PlayerOnly>} />
         <Route path="/feedback" element={<PlayerOnly><Feedback /></PlayerOnly>} />
 

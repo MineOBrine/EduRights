@@ -30,7 +30,7 @@ export default function Navbar() {
     );
   }
 
-  // ---------- Player navbar: unchanged ----------
+  // ---------- Player navbar ----------
   return (
     <header className="nav">
       <Link to="/" className="logo">🦉 EduRights</Link>
@@ -39,6 +39,7 @@ export default function Navbar() {
         <Link to="/scenarios" className={/^\/(scenarios|module|story|play)/.test(pathname) ? "active" : ""}>Scenarios</Link>
         <NavLink to="/progress">My Progress</NavLink>
         <NavLink to="/profile">Profile</NavLink>
+        <NavLink to="/knowledge">Knowledge Hub</NavLink>
         <NavLink to="/help">Help</NavLink>
         <NavLink to="/feedback">Feedback</NavLink>
       </nav>
