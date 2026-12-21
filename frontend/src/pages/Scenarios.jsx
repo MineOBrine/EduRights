@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { useModules } from "../context/ModulesContext";
 import { useGame } from "../context/GameContext";
+import { gateFor, lockHint } from "../utils/moduleGate";
 import ProgressBar from "../components/ProgressBar";
 
 export default function Scenarios() {
@@ -37,15 +38,20 @@ export default function Scenarios() {
 
       {modules.map((m) => {
         const { done, total } = moduleStats(m);
-        const locked = level < m.unlockLevel;
+        const gate = gateFor(modules, m, progress, level);
+        const locked = gate.locked;
         const complete = done === total;
         const needed = (m.unlockLevel - 1) * 100;
         const status = locked
-          ? `🔒 Locked · ${Math.max(0, needed - points)} points to go`
+          ? gate.reason === "score"
+            ? `🔒 Score ${gate.score}% of ${gate.required}%`
+            : gate.reason === "finish"
+              ? "🔒 Finish the previous module"
+              : `🔒 Locked · ${Math.max(0, needed - points)} points to go`
           : complete ? "✅ Completed" : done ? "⭐ In progress" : "🚀 Up next";
         const cls = locked ? "is-locked" : complete ? "is-done" : "is-current";
 
-        // a locked module's header is clickable and explains how many points are needed
+        // a locked module's header is clickable and explains what is needed to open it
         const headProps = locked
           ? { role: "button", tabIndex: 0, onClick: () => showLocked(m), onKeyDown: (e) => e.key === "Enter" && showLocked(m) }
           : {};
@@ -56,7 +62,7 @@ export default function Scenarios() {
               <div className="thumb">{m.emoji}</div>
               <div className="txt">
                 <h2>{m.title}</h2>
-                <p>{locked ? `Unlocks at Level ${m.unlockLevel}` : `${done} of ${total} scenarios done`}</p>
+                <p>{locked ? lockHint(gate, m) : `${done} of ${total} scenarios done`}</p>
                 <ProgressBar value={total ? (done / total) * 100 : 0} />
               </div>
               <span className="tag">{status}</span>

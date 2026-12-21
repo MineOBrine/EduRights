@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useModules } from "../context/ModulesContext";
 import { useGame } from "../context/GameContext";
+import { gateFor } from "../utils/moduleGate";
 import ProgressBar from "../components/ProgressBar";
 import Card from "../components/Card";
 
@@ -8,7 +10,13 @@ export default function Hub() {
   const { moduleId } = useParams();
   const nav = useNavigate();
   const { modules, loading, error, reload } = useModules();
-  const { level, progress, moduleStats } = useGame();
+  const { level, progress, moduleStats, showLocked } = useGame();
+
+  const mod = modules.find((m) => m.id === moduleId);
+  const locked = mod ? gateFor(modules, mod, progress, level).locked : false;
+
+  // typed the URL of a locked module? Explain why it is locked
+  useEffect(() => { if (locked) showLocked(mod); }, [locked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) {
     return <div className="screen"><p>Loading…</p></div>;
@@ -22,8 +30,7 @@ export default function Hub() {
     );
   }
 
-  const mod = modules.find((m) => m.id === moduleId);
-  if (!mod || level < mod.unlockLevel) return <Navigate to="/scenarios" replace />;
+  if (!mod || locked) return <Navigate to="/scenarios" replace />;
   const { done, total } = moduleStats(mod);
 
   return (

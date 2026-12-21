@@ -4,13 +4,14 @@ import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 import { useModules } from "../context/ModulesContext";
 import { useGame } from "../context/GameContext";
+import { gateFor } from "../utils/moduleGate";
 import ProgressBar from "../components/ProgressBar";
 
 export default function Play() {
   const { moduleId, storyId } = useParams(); // moduleId = topicKey, storyId = story slug
   const { logout } = useAuth();
   const { modules, loading: modulesLoading, error: modulesError, reload } = useModules();
-  const { level, badges, showLocked, afterSubmit } = useGame();
+  const { level, badges, progress, showLocked, afterSubmit } = useGame();
 
   const [story, setStory] = useState(null);
   const [questions, setQuestions] = useState([]);
@@ -28,6 +29,10 @@ export default function Play() {
 
   const mod = modules.find((m) => m.id === moduleId);
   const modId = mod?._id; // the quiz API needs the Mongo id, not the topicKey
+  const gateLocked = mod ? gateFor(modules, mod, progress, level).locked : false;
+
+  // typed the URL of a quiz in a locked module? Explain why it is locked
+  useEffect(() => { if (gateLocked) showLocked(mod); }, [gateLocked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback(() => {
     if (!modId) return undefined;
@@ -117,7 +122,7 @@ export default function Play() {
     );
   }
   if (!mod) return <Navigate to="/" replace />;
-  if (level < mod.unlockLevel) return <Navigate to="/scenarios" replace />;
+  if (gateLocked) return <Navigate to="/scenarios" replace />;
   if (notFound) return <Navigate to="/" replace />;
   if (loading) return <div className="screen"><p>Loading your quiz…</p></div>;
   if (error) {
@@ -139,7 +144,18 @@ export default function Play() {
     const nextInModule = result.nextStory && result.nextStory.topicKey === mod.id ? result.nextStory : null;
     const showModuleEnd = !nextInModule;
     const nextMod = modules[modules.indexOf(mod) + 1];
-    const nextLocked = nextMod && result.level < nextMod.unlockLevel;
+    const nextGate = nextMod ? gateFor(modules, nextMod, progress, result.level) : null;
+    const nextLocked = Boolean(nextGate?.locked);
+    // first unfinished story of the next module (or its first story if all are done)
+    const target = nextMod && (nextMod.stories.find((st) => progress[st.id] === undefined) ?? nextMod.stories[0]);
+
+    let moduleMsg = "You finished every story in this module. Ready for the next one?";
+    if (!nextMod) moduleMsg = "You've finished every module. Amazing work!";
+    else if (nextGate?.reason === "score") {
+      moduleMsg = `Your score in this module is ${nextGate.score}%. You need ${nextGate.required}% to open ${nextMod.title}, which is ${nextGate.needed} more points. Replay your stories to improve your best scores!`;
+    } else if (nextGate?.reason === "level") {
+      moduleMsg = `Great score! Earn a few more points to reach Level ${nextMod.unlockLevel} and open ${nextMod.title}.`;
+    }
 
     return (
       <div className="screen center">
@@ -158,8 +174,8 @@ export default function Play() {
 
         {showModuleEnd && (
           <div className="module-done">
-            <b>🎉 Module complete: {mod.title}!</b>
-            <p>{nextMod ? "You finished every story in this module. Ready for the next one?" : "You've finished every module. Amazing work!"}</p>
+            <b>{nextGate?.reason === "score" ? `📘 You've played every story in ${mod.title}` : `🎉 Module complete: ${mod.title}!`}</b>
+            <p>{moduleMsg}</p>
           </div>
         )}
 
@@ -168,9 +184,9 @@ export default function Play() {
             <Link className="btn" to={`/story/${mod.id}/${nextInModule.slug}`}>Next Scenario →</Link>
           ) : showModuleEnd && nextMod ? (
             <>
-              {nextLocked || !result.nextStory
+              {nextLocked
                 ? <button className="btn" onClick={() => showLocked(nextMod)}>🔒 Next module: {nextMod.title}</button>
-                : <Link className="btn" to={`/story/${result.nextStory.topicKey}/${result.nextStory.slug}`}>Start next module: {nextMod.emoji} {nextMod.title} →</Link>}
+                : <Link className="btn" to={`/story/${nextMod.id}/${target.id}`}>Start next module: {nextMod.emoji} {nextMod.title} →</Link>}
               <Link className="btn ghost" to={`/module/${mod.id}`}>Back to Module</Link>
             </>
           ) : (

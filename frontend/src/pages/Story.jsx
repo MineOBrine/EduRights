@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import api from "../api/axios";
+import { useModules } from "../context/ModulesContext";
+import { useGame } from "../context/GameContext";
+import { gateFor } from "../utils/moduleGate";
 
 export default function Story() {
   const { moduleId, storyId } = useParams(); // moduleId = topicKey, storyId = story slug
+  const { modules } = useModules();
+  const { level, progress, showLocked } = useGame();
   const [data, setData] = useState(null); // { module, story }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -27,6 +32,13 @@ export default function Story() {
 
   useEffect(() => load(), [load]);
 
+  const modData = modules.find((m) => m.id === moduleId);
+  const locked = modData ? gateFor(modules, modData, progress, level).locked : false;
+
+  // typed the URL of a story in a locked module? Explain why it is locked
+  useEffect(() => { if (locked) showLocked(modData); }, [locked]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (locked) return <Navigate to="/scenarios" replace />;
   if (notFound) return <Navigate to="/" replace />;
   if (loading) return <div className="screen"><p>Loading story…</p></div>;
   if (error) {
