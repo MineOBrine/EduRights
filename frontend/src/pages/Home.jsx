@@ -5,6 +5,13 @@ import ProgressBar from "../components/ProgressBar";
 import Card from "../components/Card";
 import AchievementGrid from "../components/AchievementGrid";
 
+// Short names for the quest button, for modules whose titles are too long
+const QUEST_NAMES = {
+  childlabour: "Child Protection",
+  consumer: "Consumer",
+  environment: "Environment",
+};
+
 export default function Home() {
   const nav = useNavigate();
   const { modules, loading, error, reload } = useModules();
@@ -38,12 +45,12 @@ export default function Home() {
   const hasStarted = Object.keys(progress).length > 0;
   let quest = null;
   if (cont) {
-    const theme = cont.m.title.replace(/^Right to /i, ""); // "Right to Safety" -> "Safety"
+    const theme = QUEST_NAMES[cont.m.id] ?? cont.m.title.replace(/^Right to /i, ""); // "Right to Safety" -> "Safety"
     const doneInModule = moduleStats(cont.m).done;
     if (!hasStarted) {
-      quest = { tag: "🌟 Your adventure begins!", main: `Unlock the ${theme} Quest` };
+      quest = { tag: "🚀 Your adventure begins!", main: `Unlock the ${theme} Quest` };
     } else if (doneInModule === 0) {
-      quest = { tag: "🗝️ New quest unlocked!", main: `Enter the ${theme} Quest` };
+      quest = { tag: "🎉 New quest unlocked!", main: `Enter the ${theme} Quest` };
     } else {
       quest = { tag: "🔥 Quest in progress", main: `Continue the ${theme} Quest` };
     }

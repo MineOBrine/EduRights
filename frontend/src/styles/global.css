@@ -470,3 +470,7 @@ body.admin-theme::before{background:
 @media (prefers-reduced-motion: reduce) {
   .hero .quest-btn { animation: none; }
 }
+.quest-text small {
+  opacity: 1;
+  color: rgba(26, 26, 26, 0.75);
+}
