@@ -129,8 +129,11 @@ const submitQuiz = asyncHandler(async (req, res) => {
   );
   const isFirstCompletion = !existing;
 
-  // Points: first completion only. A replay never awards points, but if it
-  // scores higher the stored result is updated, so the UI can show "best %".
+  // Points: the first completion pays the full score. A replay pays only the
+  // IMPROVEMENT over the best score so far (so a child who started low can
+  // still reach every level, and replaying can never pay more than the
+  // story's maximum). The stored best result is updated, so the UI can
+  // show "best %".
   let pointsAwarded = 0;
   if (isFirstCompletion) {
     pointsAwarded = scoreEarned;
@@ -143,7 +146,9 @@ const submitQuiz = asyncHandler(async (req, res) => {
       totalQuestions,
       completedAt: new Date(),
     });
-  } else if (correctCount > existing.correctCount) {
+  } else if (scoreEarned > existing.score) {
+    pointsAwarded = scoreEarned - existing.score;
+    user.points += pointsAwarded;
     existing.score = scoreEarned;
     existing.correctCount = correctCount;
   }
