@@ -51,21 +51,22 @@ export default function Story() {
   }
 
   const { module: mod, story } = data;
+  // use the picture from the database if there is one, otherwise look for /art/<story id>.png
+  const art = story.imageUrl || `/art/${story.slug}.png`;
 
   return (
     <div className="screen">
       <Link to={`/module/${mod.topicKey}`} className="back">← Back to {mod.title}</Link>
       <div className="story-grid">
-        {/* Blank until a story has an imageUrl and the file exists in public/art */}
-        <div className="art-frame" role="img" aria-label={story.imageUrl ? story.sceneTitle : "Story illustration"}>
-          {story.imageUrl && (
-            <img
-              src={story.imageUrl}
-              alt=""
-              decoding="async"
-              onError={(e) => (e.currentTarget.style.display = "none")}
-            />
-          )}
+        {/* Stays blank if the picture file doesn't exist in public/art */}
+        <div className="art-frame" role="img" aria-label={story.sceneTitle}>
+          <img
+            key={story.slug}
+            src={art}
+            alt=""
+            decoding="async"
+            onError={(e) => (e.currentTarget.style.display = "none")}
+          />
         </div>
         <div>
           <span className="pill">{mod.title}</span>
