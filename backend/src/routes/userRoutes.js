@@ -1,8 +1,13 @@
 const express = require('express');
-const router = express.Router();
 const requireAuth = require('../middleware/auth');
-const { getMe } = require('../controllers/userController');
+const { getMe, updateMe, resetProgress } = require('../controllers/userController');
+
+const router = express.Router();
 
 router.get('/me', requireAuth, getMe);
+router.patch('/me', requireAuth, updateMe);
+router.delete('/me/progress', requireAuth, resetProgress);
+
+// Prathamesh: router.get('/completed', requireAuth, getCompleted);
 
 module.exports = router;
