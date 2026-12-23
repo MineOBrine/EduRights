@@ -42,7 +42,8 @@ const register = asyncHandler(async (req, res) => {
   const body = req.body || {};
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   const email = normalizeEmail(body.email);
-  const { password, language, role } = body;
+  const { password, language } = body;
+  const requested = body.requestedRole !== undefined ? body.requestedRole : body.role;
 
   if (!name || !email || !password) {
     throw httpError('name, email and password are required', 400);
@@ -66,8 +67,8 @@ const register = asyncHandler(async (req, res) => {
       age,
       language: typeof language === 'string' && language.trim() ? language.trim() : 'en',
       // Admin is never granted from a client request. Asking for it only files a request.
-      role: 'player',
-      adminRequest: role === 'admin' ? 'pending' : 'none',
+      role: 'user',
+      adminRequest: requested === 'admin' ? 'pending' : 'none',
     });
   } catch (err) {
     if (err && err.code === 11000) throw httpError('Email already registered', 409);

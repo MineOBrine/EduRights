@@ -38,7 +38,7 @@ const userSchema = new mongoose.Schema(
 
     // Roles for the admin pages. Everyone registers as a player; admin is only
     // ever granted on the server (seeded admin, or an admin approving a request).
-    role: { type: String, enum: ["player", "admin"], default: "player" },
+    role: { type: String, enum: ["user", "admin"], default: "user" },
     // Someone who chose "Admin" at signup stays a player with this set to
     // "pending" until an existing admin approves ("none" or "rejected" otherwise).
     adminRequest: { type: String, enum: ["none", "pending", "rejected"], default: "none" },

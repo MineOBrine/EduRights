@@ -9,7 +9,7 @@ const { resetUserProgress } = require('../services/progressService');
 const SALT_ROUNDS = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const ROLES = ['player', 'admin'];
+const ROLES = ['user', 'admin'];
 const REQUEST_FILTERS = ['pending', 'rejected'];
 const SORTS = {
   newest: { createdAt: -1, _id: -1 },
@@ -42,7 +42,7 @@ async function saveUser(user) {
 async function assertAnotherAdminExists(userId) {
   const others = await User.countDocuments({ role: 'admin', _id: { $ne: userId } });
   if (others === 0) {
-    throw httpError('This is the only admin account, so it cannot be demoted', 400);
+    throw httpError('This is the only admin account, so it cannot be demoted or deleted', 400);
   }
 }
 
@@ -110,7 +110,7 @@ function cleanFields(body, { partial }) {
     out.avatar = body.avatar.trim();
   }
   if (body.role !== undefined) {
-    if (!ROLES.includes(body.role)) throw httpError('Role must be player or admin', 400);
+    if (!ROLES.includes(body.role)) throw httpError('Role must be user or admin', 400);
     out.role = body.role;
   }
   return out;
@@ -247,7 +247,7 @@ const listUsers = asyncHandler(async (req, res) => {
     and.push({ $or: [{ name: rx }, { email: rx }] });
   }
   if (role !== undefined && role !== '') {
-    if (!ROLES.includes(role)) throw httpError('Role must be player or admin', 400);
+    if (!ROLES.includes(role)) throw httpError('Role must be user or admin', 400);
     and.push({ role });
   }
   if (activity !== undefined && activity !== '') {
@@ -321,7 +321,7 @@ const updateUser = asyncHandler(async (req, res) => {
   }
 
   // Never leave the system without an admin.
-  if (fields.role === 'player' && user.role === 'admin') {
+  if (fields.role === 'user' && user.role === 'admin') {
     await assertAnotherAdminExists(user._id);
   }
 
@@ -340,6 +340,8 @@ const deleteUser = asyncHandler(async (req, res) => {
   if (String(user._id) === String(req.userId)) {
     throw httpError('You cannot delete your own account', 400);
   }
+  // Never leave the system without an admin.
+  if (user.role === 'admin') await assertAnotherAdminExists(user._id);
   await Feedback.deleteMany({ userId: user._id });
   await user.deleteOne();
   res.json({ message: 'User deleted' });
