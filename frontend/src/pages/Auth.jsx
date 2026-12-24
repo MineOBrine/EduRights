@@ -1,16 +1,24 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import api from "../api/axios";
 
 const FLOATERS = ["⭐", "📖", "🏅", "🛡️", "⚖️", "🎓"];
 
+// Pull a readable message out of an API error
+const apiMessage = (ex) =>
+  ex.response?.data?.message ||
+  ex.response?.data?.error ||
+  (ex.request ? "Can't reach the server. Please try again." : ex.message);
+
 export default function Auth({ mode }) {
   const isSignup = mode === "signup";
-  const { user, login, signup } = useAuth();
+  const { user, login } = useAuth();
   const nav = useNavigate();
   const [f, setF] = useState({ name: "", email: "", password: "", requestedRole: "player" });
   const [err, setErr] = useState("");
   const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   // switching between Log In and Sign Up clears any old error
   useEffect(() => { setErr(""); }, [mode]);
@@ -20,17 +28,52 @@ export default function Auth({ mode }) {
   const set = (k) => (e) => { setF({ ...f, [k]: e.target.value }); setErr(""); };
   const pickRole = (role) => { setF({ ...f, requestedRole: role }); setErr(""); };
 
-  const submit = (e) => {
+  // Fetch the full profile (includes role) using the fresh token
+  const loadProfile = async (token, fallbackUser) => {
+    try {
+      const { data } = await api.get("/users/me", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      return { role: "player", ...fallbackUser, ...data.user };
+    } catch {
+      return { role: "player", ...fallbackUser };
+    }
+  };
+
+  const submit = async (e) => {
     e.preventDefault();
+    if (busy) return;
     setErr("");
+    setBusy(true);
     try {
       if (isSignup) {
         if (f.name.trim().length < 2) throw new Error("Please enter your name.");
         if (f.password.length < 6) throw new Error("Password must be at least 6 characters.");
-        signup({ ...f, requestedRole: f.requestedRole === "admin" ? "admin" : "player" });
-      } else login(f);
+        let data;
+        try {
+          ({ data } = await api.post("/auth/register", {
+            name: f.name.trim(),
+            email: f.email.trim().toLowerCase(),
+            password: f.password,
+            requestedRole: f.requestedRole === "admin" ? "admin" : "player", // backend ignores this for now
+          }));
+        } catch (ex) { throw new Error(apiMessage(ex)); }
+        login(await loadProfile(data.token, data.user), data.token);
+      } else {
+        const email = f.email.trim().toLowerCase();
+        let data;
+        try {
+          ({ data } = await api.post("/auth/login", { email, password: f.password }));
+        } catch (ex) {
+          // Not a backend account: try the demo accounts (needed for the demo admin until the admin API exists)
+          try { login({ email, password: f.password }); nav("/"); return; }
+          catch { throw new Error(apiMessage(ex)); }
+        }
+        login(await loadProfile(data.token, data.user), data.token);
+      }
       nav("/");
     } catch (ex) { setErr(ex.message); }
+    finally { setBusy(false); }
   };
 
   return (
@@ -107,7 +150,9 @@ export default function Auth({ mode }) {
               </button>
             </div>
 
-            <button className="btn block">{isSignup ? "Create my account 🚀" : "Let's go! 🚀"}</button>
+            <button className="btn block" disabled={busy}>
+              {busy ? "Please wait…" : isSignup ? "Create my account 🚀" : "Let's go! 🚀"}
+            </button>
           </form>
         </div>
 

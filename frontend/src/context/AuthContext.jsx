@@ -1,4 +1,5 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import api from "../api/axios";
 
 const AuthContext = createContext(null);
 
@@ -22,6 +23,16 @@ const newId = () =>
 
 const stripPassword = ({ password, ...safe }) => safe; // never hand passwords to the UI
 
+// The backend's default avatar is the word "owl". Show the emoji instead, and
+// remember the avatar the player picked (the server can't store it yet).
+const AVATAR_KEY = (id) => `edurights-avatar:${id}`;
+const hasEmoji = (s) => typeof s === "string" && /\p{Extended_Pictographic}/u.test(s);
+const withAvatar = (u) => {
+  const id = u.id ?? u._id;
+  const picked = id ? localStorage.getItem(AVATAR_KEY(id)) : null;
+  return { ...u, avatar: picked || (hasEmoji(u.avatar) ? u.avatar : "🦉") };
+};
+
 function loadUsers() {
   const users = read(USERS, []).map((u) => ({ role: "user", ...u }));
   if (!users.some((u) => u.role === "admin")) {
@@ -35,7 +46,10 @@ export function AuthProvider({ children }) {
   const [users, setUsers] = useState(loadUsers);
   const [session, setSession] = useState(() => read(SESSION, null)?.id ?? null);
   // A user returned by the real backend (with a JWT), kept apart from the demo accounts.
-  const [backendUser, setBackendUser] = useState(() => read(BACKEND_USER, null));
+  const [backendUser, setBackendUser] = useState(() => {
+    const u = read(BACKEND_USER, null);
+    return u ? withAvatar(u) : null;
+  });
 
   const current = users.find((u) => u.id === session);
   const user = useMemo(
@@ -61,11 +75,12 @@ export function AuthProvider({ children }) {
   // Backend login: login(userFromApi, token) after a successful API call.
   const login = (credentials, token) => {
     if (token) {
+      const fixed = withAvatar(credentials);
       localStorage.setItem("token", token);
-      localStorage.setItem(BACKEND_USER, JSON.stringify(credentials));
+      localStorage.setItem(BACKEND_USER, JSON.stringify(fixed));
       localStorage.removeItem(SESSION);
       setSession(null);
-      setBackendUser(credentials);
+      setBackendUser(fixed);
       return;
     }
     const email = credentials.email.trim().toLowerCase();
@@ -98,10 +113,32 @@ export function AuthProvider({ children }) {
     setBackendUser(null);
   };
 
+  // On app start: refresh the backend user so level and points are never stale.
+  // A 401 means the token is invalid or expired, so log the user out.
+  useEffect(() => {
+    const saved = read(BACKEND_USER, null);
+    if (!localStorage.getItem("token") || !saved) return;
+    let cancelled = false;
+    api.get("/users/me")
+      .then(({ data }) => {
+        if (cancelled) return;
+        const next = withAvatar({ role: "player", ...saved, ...data.user });
+        localStorage.setItem(BACKEND_USER, JSON.stringify(next));
+        setBackendUser(next);
+      })
+      .catch((ex) => {
+        if (!cancelled && ex.response?.status === 401) logout();
+      });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // players can change their own name/avatar only, never their role or admin request
   const updateProfile = (patch) => {
     const { role, adminRequest, ...safe } = patch;
     if (backendUser) {
+      const id = backendUser.id ?? backendUser._id;
+      if (safe.avatar && id) localStorage.setItem(AVATAR_KEY(id), safe.avatar);
       const updated = { ...backendUser, ...safe };
       localStorage.setItem(BACKEND_USER, JSON.stringify(updated));
       setBackendUser(updated);
