@@ -1,14 +1,19 @@
 const Article = require('../models/Article');
+const asyncHandler = require('../utils/asyncHandler');
+const httpError = require('../utils/httpError');
 
-async function getArticles(req, res) {
-  try {
-    const { category } = req.query; // optional filter: FAQ / Case Study / Article
-    const filter = category ? { category } : {};
-    const articles = await Article.find(filter).sort({ createdAt: -1 });
-    res.status(200).json({ articles });
-  } catch (err) {
-    res.status(500).json({ message: 'Could not fetch articles', error: err.message });
+// GET /api/articles?category=FAQ|Case Study|Article  (category is optional)
+const getArticles = asyncHandler(async (req, res) => {
+  const { category } = req.query;
+  const filter = {};
+
+  if (category !== undefined && category !== '') {
+    if (typeof category !== 'string') throw httpError('Invalid category', 400);
+    filter.category = category;
   }
-}
+
+  const articles = await Article.find(filter).sort({ createdAt: -1 });
+  res.status(200).json({ articles });
+});
 
 module.exports = { getArticles };

@@ -1,13 +1,24 @@
 const express = require("express");
 const requireAuth = require("../middleware/auth");
-const { getMe, getCompleted } = require("../controllers/userController");
+const {
+  getMe,
+  updateMe,
+  resetProgress,
+  getCompleted,
+} = require("../controllers/userController");
 
 const router = express.Router();
 
-// GET /api/users/me: current user's profile and dashboard data
+// GET /api/users/me: current user's profile
 router.get("/me", requireAuth, getMe);
 
-// GET /api/users/completed: requires auth, feeds Scenarios / Profile / My Progress
+// PATCH /api/users/me: name and avatar only
+router.patch("/me", requireAuth, updateMe);
+
+// DELETE /api/users/me/progress: body { "confirm": true }
+router.delete("/me/progress", requireAuth, resetProgress);
+
+// GET /api/users/completed: feeds Scenarios / Profile / My Progress
 router.get("/completed", requireAuth, getCompleted);
 
 module.exports = router;

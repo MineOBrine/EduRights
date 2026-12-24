@@ -25,7 +25,7 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true },
     age: { type: Number }, // optional
     language: { type: String, default: "en" },
-    avatar: { type: String, default: "owl" },
+    avatar: { type: String, default: "🦉" },
     points: { type: Number, default: 0, min: 0 },
     level: { type: Number, default: 1, min: 1 },
     badges: [String],
@@ -36,10 +36,10 @@ const userSchema = new mongoose.Schema(
     bestStreak: { type: Number, default: 0, min: 0 },
     learningDays: [Date],
 
-    // Roles for the admin pages. Everyone registers as a player; admin is only
+    // Roles for the admin pages. Everyone registers as a user; admin is only
     // ever granted on the server (seeded admin, or an admin approving a request).
-    role: { type: String, enum: ["player", "admin"], default: "player" },
-    // Someone who chose "Admin" at signup stays a player with this set to
+    role: { type: String, enum: ["user", "admin"], default: "user" },
+    // Someone who chose "Admin" at signup stays a user with this set to
     // "pending" until an existing admin approves ("none" or "rejected" otherwise).
     adminRequest: { type: String, enum: ["none", "pending", "rejected"], default: "none" },
   },

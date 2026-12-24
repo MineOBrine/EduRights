@@ -1,88 +1,97 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const asyncHandler = require('../utils/asyncHandler');
+const httpError = require('../utils/httpError');
 
 const SALT_ROUNDS = 10;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-async function register(req, res) {
+function normalizeEmail(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+function signToken(user) {
+  // Payload key is "id" to match middleware/auth.js, which reads decoded.id
+  return jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+}
+
+function publicUser(user) {
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    avatar: user.avatar,
+    role: user.role,
+    adminRequest: user.adminRequest,
+    points: user.points,
+    level: user.level,
+  };
+}
+
+function parseAge(age) {
+  if (age === undefined || age === null || age === '') return undefined;
+  const value = Number(age);
+  if (!Number.isFinite(value) || value < 1 || value > 120) {
+    throw httpError('Age must be a number between 1 and 120', 400);
+  }
+  return value;
+}
+
+const register = asyncHandler(async (req, res) => {
+  const body = req.body || {};
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const email = normalizeEmail(body.email);
+  const { password, language } = body;
+  const requested = body.requestedRole !== undefined ? body.requestedRole : body.role;
+
+  if (!name || !email || !password) {
+    throw httpError('name, email and password are required', 400);
+  }
+  if (!EMAIL_RE.test(email)) throw httpError('Enter a valid email address', 400);
+  if (typeof password !== 'string' || password.length < 6) {
+    throw httpError('Password must be at least 6 characters', 400);
+  }
+  const age = parseAge(body.age);
+
+  if (await User.findOne({ email })) throw httpError('Email already registered', 409);
+
+  const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+
+  let user;
   try {
-    const { name, email, password, age, language } = req.body;
-
-    if (!name || !email || !password) {
-      return res.status(400).json({ message: 'name, email and password are required' });
-    }
-
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-      return res.status(409).json({ message: 'Email already registered' });
-    }
-
-    const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-
-    const user = await User.create({
+    user = await User.create({
       name,
       email,
       passwordHash,
       age,
-      language: language || 'en'
-    });
-
-    // NOTE: payload key is "id" to match auth.js, which reads decoded.id
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
-      expiresIn: '7d'
-    });
-
-    res.status(201).json({
-      token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        points: user.points,
-        level: user.level
-      }
+      language: typeof language === 'string' && language.trim() ? language.trim() : 'en',
+      // Admin is never granted from a client request. Asking for it only files a request.
+      role: 'user',
+      adminRequest: requested === 'admin' ? 'pending' : 'none',
     });
   } catch (err) {
-    res.status(500).json({ message: 'Registration failed', error: err.message });
+    if (err && err.code === 11000) throw httpError('Email already registered', 409);
+    throw err;
   }
-}
 
-async function login(req, res) {
-  try {
-    const { email, password } = req.body;
+  res.status(201).json({ token: signToken(user), user: publicUser(user) });
+});
 
-    if (!email || !password) {
-      return res.status(400).json({ message: 'email and password are required' });
-    }
+const login = asyncHandler(async (req, res) => {
+  const body = req.body || {};
+  const email = normalizeEmail(body.email);
+  const { password } = body;
 
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(401).json({ message: 'Invalid credentials' });
-    }
+  if (!email || !password) throw httpError('email and password are required', 400);
 
-    const isMatch = await bcrypt.compare(password, user.passwordHash);
-    if (!isMatch) {
-      return res.status(401).json({ message: 'Invalid credentials' });
-    }
+  const user = await User.findOne({ email });
+  if (!user) throw httpError('Invalid credentials', 401);
 
-    // NOTE: payload key is "id" to match auth.js, which reads decoded.id
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
-      expiresIn: '7d'
-    });
+  const isMatch = await bcrypt.compare(String(password), user.passwordHash);
+  if (!isMatch) throw httpError('Invalid credentials', 401);
 
-    res.status(200).json({
-      token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        points: user.points,
-        level: user.level
-      }
-    });
-  } catch (err) {
-    res.status(500).json({ message: 'Login failed', error: err.message });
-  }
-}
+  res.status(200).json({ token: signToken(user), user: publicUser(user) });
+});
 
 module.exports = { register, login };

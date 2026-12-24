@@ -1,8 +1,10 @@
 const User = require("../models/User");
 const Module = require("../models/Module");
 const asyncHandler = require("../utils/asyncHandler");
+const httpError = require("../utils/httpError");
 const BADGE_RULES = require("../config/badgeRules");
 const { storyKey } = require("../services/progressStats");
+const { resetUserProgress } = require("../services/progressService");
 const {
   levelForPoints,
   POINTS_PER_LEVEL,
@@ -10,18 +12,52 @@ const {
   shiftKey,
 } = require("../services/gamificationService");
 
-// GET /api/users/me
-async function getMe(req, res) {
-  try {
-    const user = await User.findById(req.userId).select("-passwordHash");
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
-    }
-    res.status(200).json({ user });
-  } catch (err) {
-    res.status(500).json({ message: "Could not fetch user", error: err.message });
-  }
+async function loadUser(userId) {
+  const user = await User.findById(userId);
+  if (!user) throw httpError("User not found", 404);
+  return user;
 }
+
+// GET /api/users/me
+const getMe = asyncHandler(async (req, res) => {
+  const user = await loadUser(req.userId);
+  res.status(200).json({ user });
+});
+
+// PATCH /api/users/me  (only name and avatar are accepted)
+const updateMe = asyncHandler(async (req, res) => {
+  const { name, avatar } = req.body || {};
+
+  if (name === undefined && avatar === undefined) {
+    throw httpError("Nothing to update: send name and/or avatar", 400);
+  }
+  if (name !== undefined && (typeof name !== "string" || name.trim().length < 2)) {
+    throw httpError("Name must be at least 2 characters", 400);
+  }
+  if (
+    avatar !== undefined &&
+    (typeof avatar !== "string" || !avatar.trim() || avatar.trim().length > 32)
+  ) {
+    throw httpError("Avatar must be a short non-empty string", 400);
+  }
+
+  const user = await loadUser(req.userId);
+  if (name !== undefined) user.name = name.trim();
+  if (avatar !== undefined) user.avatar = avatar.trim();
+
+  await user.save();
+  res.status(200).json({ user });
+});
+
+// DELETE /api/users/me/progress  (body: { "confirm": true })
+const resetProgress = asyncHandler(async (req, res) => {
+  if (req.body?.confirm !== true) {
+    throw httpError("Confirmation required to reset progress", 400);
+  }
+  const user = await loadUser(req.userId);
+  await resetUserProgress(user);
+  res.status(200).json({ user });
+});
 
 // GET /api/users/completed
 // Feeds the Scenarios, Profile and My Progress pages.
@@ -30,11 +66,7 @@ const getCompleted = asyncHandler(async (req, res) => {
     User.findById(req.userId),
     Module.find().sort({ order: 1 }).lean(),
   ]);
-  if (!user) {
-    const err = new Error("User not found");
-    err.status = 404;
-    throw err;
-  }
+  if (!user) throw httpError("User not found", 404);
 
   const byStory = new Map(
     user.completedModules.map((cm) => [storyKey(cm.moduleId, cm.storySlug), cm])
@@ -134,4 +166,4 @@ const getCompleted = asyncHandler(async (req, res) => {
   });
 });
 
-module.exports = { getMe, getCompleted };
+module.exports = { getMe, updateMe, resetProgress, getCompleted };
