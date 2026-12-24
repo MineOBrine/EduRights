@@ -1,22 +1,44 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { fetchUsers, fetchRequests, reviewRequest, errorMessage } from "../api/admin";
 
 export default function AdminUsers() {
-  const { users, adminReviewRequest } = useAuth();
+  const [users, setUsers] = useState([]);
+  const [pending, setPending] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
 
-  const pending = users.filter((u) => u.adminRequest === "pending");
+  const load = useCallback(async () => {
+    try {
+      const [list, reqs] = await Promise.all([fetchUsers(), fetchRequests()]);
+      setUsers(list.users);
+      setPending(reqs.requests);
+      setErr("");
+    } catch (ex) {
+      setErr(errorMessage(ex));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const review = (id, approve) => {
-    try { setErr(""); adminReviewRequest(id, approve); }
-    catch (ex) { setErr(ex.message); }
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const review = async (id, approve) => {
+    try {
+      await reviewRequest(id, approve);
+      await load();
+    } catch (ex) {
+      setErr(errorMessage(ex));
+    }
   };
 
   return (
     <main className="adm-page">
       <h1>User Management</h1>
       {err && <div className="error" role="alert">{err}</div>}
+      {loading && <p className="adm-muted">Loading...</p>}
 
       <section className="adm-card">
         <h2>Pending admin requests ({pending.length})</h2>
@@ -42,6 +64,9 @@ export default function AdminUsers() {
             <div>
               <strong>{u.name}</strong>
               <div className="adm-muted">{u.email}</div>
+              <div className="adm-muted">
+                Level {u.level} · {u.points} XP · {u.storiesCompleted} stories done
+              </div>
             </div>
             <div className="adm-actions">
               <span className="adm-tag">{u.role === "admin" ? "Admin" : "Player"}</span>
