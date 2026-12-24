@@ -1,18 +1,28 @@
 import { useState } from "react";
 import { useGame } from "../context/GameContext";
+import api from "../api/axios";
+import { errorMessage } from "../api/admin";
 
 export default function Feedback() {
   const { name, setName, reset } = useGame();
   const [rating, setRating] = useState(0);
   const [text, setText] = useState("");
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    // stored locally for now; later you can POST it with api/axios.js
-    const old = JSON.parse(localStorage.getItem("edurights-feedback") || "[]");
-    localStorage.setItem("edurights-feedback", JSON.stringify([...old, { rating, text, at: Date.now() }]));
-    setSent(true);
+    setError("");
+    setSending(true);
+    try {
+      await api.post("/feedback", { rating, comment: text });
+      setSent(true);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -32,8 +42,9 @@ export default function Feedback() {
               <button type="button" key={n} className={n <= rating ? "on" : ""} onClick={() => setRating(n)}>★</button>
             ))}
           </div>
-          <textarea className="field" rows={4} placeholder="Tell us what you loved or what could be better…" value={text} onChange={(e) => setText(e.target.value)} />
-          <button className="btn" disabled={!rating}>Send Feedback</button>
+          <textarea className="field" rows={4} maxLength={1000} placeholder="Tell us what you loved or what could be better…" value={text} onChange={(e) => setText(e.target.value)} />
+          {error && <p className="intro">{error}</p>}
+          <button className="btn" disabled={!rating || sending}>{sending ? "Sending…" : "Send Feedback"}</button>
         </form>
       )}
       <button className="link-danger" onClick={() => window.confirm("Reset all progress?") && reset()}>Reset my progress</button>
