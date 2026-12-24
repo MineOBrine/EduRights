@@ -6,9 +6,6 @@ const AuthContext = createContext(null);
 const USERS = "edurights-users";
 const SESSION = "edurights-session";
 const BACKEND_USER = "edurights-backend-user";
-// DEMO ONLY: this admin is created on first run. Change the password after logging in,
-// and move accounts and roles to your backend before going live.
-const DEFAULT_ADMIN = { name: "Admin", email: "admin@edurights.local", password: "Admin@123" };
 
 const read = (key, fallback) => {
   try {
@@ -33,14 +30,7 @@ const withAvatar = (u) => {
   return { ...u, avatar: picked || (hasEmoji(u.avatar) ? u.avatar : "🦉") };
 };
 
-function loadUsers() {
-  const users = read(USERS, []).map((u) => ({ role: "user", ...u }));
-  if (!users.some((u) => u.role === "admin")) {
-    users.push({ id: newId(), ...DEFAULT_ADMIN, role: "admin", avatar: "🛡️", createdAt: Date.now() });
-    localStorage.setItem(USERS, JSON.stringify(users));
-  }
-  return users;
-}
+const loadUsers = () => read(USERS, []).map((u) => ({ role: "user", ...u }));
 
 export function AuthProvider({ children }) {
   const [users, setUsers] = useState(loadUsers);
