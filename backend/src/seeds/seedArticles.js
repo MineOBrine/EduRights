@@ -1,6 +1,6 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
-const Article = require('../models/Articles');
+const Article = require('../models/Article');
 
 const articles = [
   // FAQ

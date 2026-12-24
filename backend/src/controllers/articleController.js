@@ -1,4 +1,4 @@
-const Article = require('../models/Articles');
+const Article = require('../models/Article');
 const asyncHandler = require('../utils/asyncHandler');
 const httpError = require('../utils/httpError');
 

@@ -1,4 +1,5 @@
 const express = require("express");
+const cors = require("cors");
 const dotenv = require("dotenv");
 const connectDB = require("./config/db");
 const errorHandler = require("./middleware/errorHandler");
@@ -7,6 +8,7 @@ dotenv.config();
 connectDB();
 
 const app = express();
+app.use(cors());
 app.use(express.json());
 
 app.get("/api/health", (req, res) => {
@@ -14,13 +16,14 @@ app.get("/api/health", (req, res) => {
 });
 
 app.use("/api/auth", require("./routes/authRoutes"));
+app.use("/api/modules", require("./routes/moduleRoutes"));
+app.use("/api/quizzes", require("./routes/quizRoutes"));
 app.use("/api/users", require("./routes/userRoutes"));
 app.use("/api/articles", require("./routes/articleRoutes"));
 app.use("/api/feedback", require("./routes/feedbackRoutes"));
 app.use("/api/admin", require("./routes/adminRoutes"));
-// Aditya's quiz/module routers go here when you merge.
 
-// Must stay after all routes
+// Must stay AFTER all routes so errors thrown in controllers reach it
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
