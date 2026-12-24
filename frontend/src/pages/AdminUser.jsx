@@ -4,6 +4,7 @@ import { dayKey } from "../data/achievements";
 import { last7, prettyDay } from "../data/adminData";
 import { useAuth } from "../context/AuthContext";
 import ProgressBar from "../components/ProgressBar";
+import AdminUserForm from "../components/AdminUserForm";
 import {
   fetchUser,
   fetchModules,
@@ -42,6 +43,7 @@ export default function AdminUser() {
   const [mods, setMods] = useState([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
+  const [editing, setEditing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -148,11 +150,15 @@ export default function AdminUser() {
           <span className={`chip-s ${st}`}>{LABEL[st]}</span>
         </div>
         <div className="acts">
-          {/* Edit comes back once the edit form talks to the API */}
+          <button className="btn sm" onClick={() => setEditing(true)}>✏️ Edit</button>
           <button className="btn sm light" onClick={reset} disabled={self} title={self ? "Use Profile to reset your own progress" : ""}>↺ Reset progress</button>
           <button className="btn sm danger" onClick={remove} disabled={self} title={self ? "You can't delete your own account" : ""}>🗑 Delete</button>
         </div>
       </div>
+
+      {editing && (
+        <AdminUserForm editing={{ ...u, id: uid }} onClose={() => setEditing(false)} onSaved={load} />
+      )}
 
       <div className="tiles">
         <div className="tile"><b>{u.level}</b><span>Level</span></div>

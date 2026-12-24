@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { modules } from "../data/modules";
-import { useAuth } from "../context/AuthContext";
-import { summarize, status, prettyDay } from "../data/adminData";
+import { dayKey } from "../data/achievements";
+import { prettyDay } from "../data/adminData";
+import { fetchUsersDetailed, fetchModules, fetchRequests, errorMessage } from "../api/admin";
 import AdminUserForm from "../components/AdminUserForm";
 
 const LABEL = { new: "Not started", active: "Active", inactive: "Inactive" };
@@ -10,18 +10,67 @@ const SORTERS = {
   name: (a, b) => a.u.name.localeCompare(b.u.name),
   xp: (a, b) => b.sum.points - a.sum.points,
   recent: (a, b) => (b.sum.lastActive || "").localeCompare(a.sum.lastActive || ""),
-  joined: (a, b) => (b.u.createdAt || 0) - (a.u.createdAt || 0),
+  joined: (a, b) => new Date(b.u.createdAt || 0) - new Date(a.u.createdAt || 0),
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const AVATARS = { owl: "🦉", cat: "🐱", dog: "🐶", fox: "🦊", lion: "🦁", panda: "🐼" };
+const avatarOf = (a) => (!a ? "🦉" : AVATARS[a] ?? (a.length <= 4 ? a : "🦉"));
+
+// Turns one server user record into the numbers the table shows
+function summarize(u, modules) {
+  const done = new Set((u.completedModules || []).map((c) => `${c.moduleId}:${c.storySlug}`));
+  const days = (u.learningDays || []).map((d) => new Date(d));
+  const keys = new Set(days.map((d) => dayKey(d)));
+  const last = days.length ? new Date(Math.max(...days.map((d) => d.getTime()))) : null;
+  const current = keys.has(dayKey()) || keys.has(dayKey(new Date(Date.now() - DAY_MS)));
+  return {
+    level: u.level || 1,
+    points: u.points || 0,
+    storiesDone: done.size,
+    modulesDone: modules.filter(
+      (m) => (m.stories || []).length > 0 && m.stories.every((s) => done.has(`${m._id}:${s.slug}`))
+    ).length,
+    streak: current ? u.currentStreak || 0 : 0,
+    lastActive: last ? dayKey(last) : null,
+    st: !last ? "new" : Date.now() - last.getTime() <= 7 * DAY_MS ? "active" : "inactive",
+  };
+}
+
 export default function Admin() {
-  const { users } = useAuth();
+  const [users, setUsers] = useState([]);
+  const [modules, setModules] = useState([]);
+  const [pending, setPending] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState("");
   const [q, setQ] = useState("");
   const [role, setRole] = useState("all");
   const [state, setState] = useState("all");
   const [sort, setSort] = useState("name");
   const [adding, setAdding] = useState(false);
 
-  const rows = useMemo(() => users.map((u) => { const sum = summarize(u.id); return { u, sum, st: status(sum) }; }), [users]);
+  const load = useCallback(async () => {
+    try {
+      const [list, mods, reqs] = await Promise.all([fetchUsersDetailed(), fetchModules(), fetchRequests()]);
+      setUsers(list);
+      setModules(mods);
+      setPending(reqs.requests.length);
+      setErr("");
+    } catch (ex) {
+      setErr(errorMessage(ex));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const rows = useMemo(
+    () => users.map((u) => { const sum = summarize(u, modules); return { u, sum, st: sum.st }; }),
+    [users, modules]
+  );
 
   const needle = q.trim().toLowerCase();
   const shown = rows
@@ -30,7 +79,6 @@ export default function Admin() {
     .sort(SORTERS[sort]);
 
   const avgLevel = rows.length ? (rows.reduce((n, r) => n + r.sum.level, 0) / rows.length).toFixed(1) : "0";
-  const pending = users.filter((u) => u.adminRequest === "pending").length; // NEW
 
   const exportCsv = () => {
     const safe = (v) => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
@@ -56,6 +104,9 @@ export default function Admin() {
         </div>
       </div>
 
+      {err && <div className="error" role="alert">{err}</div>}
+      {loading && <p className="note">Loading...</p>}
+
       <div className="tiles">
         <div className="tile"><b>{rows.length}</b><span>Total users</span></div>
         <div className="tile"><b>{rows.filter((r) => r.st === "active").length}</b><span>Active (7 days)</span></div>
@@ -63,7 +114,7 @@ export default function Admin() {
         <div className="tile"><b>{rows.reduce((n, r) => n + r.sum.storiesDone, 0)}</b><span>Stories completed</span></div>
       </div>
 
-      {/* NEW: shows only when someone is waiting for admin approval */}
+      {/* Shows only when someone is waiting for admin approval */}
       {pending > 0 && (
         <Link to="/admin/users" className="help-banner">
           <span>📨</span>
@@ -100,7 +151,7 @@ export default function Admin() {
               <tr key={u.id}>
                 <td>
                   <Link to={`/admin/users/${u.id}`} className="who">
-                    <span className="av">{u.avatar ?? "🦉"}</span>
+                    <span className="av">{avatarOf(u.avatar)}</span>
                     <span><b>{u.name}</b><small>{u.email}</small></span>
                   </Link>
                 </td>
@@ -116,10 +167,10 @@ export default function Admin() {
             ))}
           </tbody>
         </table>
-        {!shown.length && <div className="empty">No users match your search or filters.</div>}
+        {!loading && !shown.length && <div className="empty">No users match your search or filters.</div>}
       </div>
 
-      {adding && <AdminUserForm onClose={() => setAdding(false)} />}
+      {adding && <AdminUserForm onClose={() => setAdding(false)} onSaved={load} />}
     </div>
   );
 }

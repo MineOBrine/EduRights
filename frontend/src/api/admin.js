@@ -25,3 +25,17 @@ export const fetchModules = () => api.get("/modules").then((r) => r.data);
 
 export const errorMessage = (err) =>
   err?.response?.data?.message || err?.message || "Something went wrong";
+
+export const createUser = (body) =>
+  api.post("/admin/users", body).then((r) => r.data);
+
+export const updateUser = (id, body) =>
+  api.patch(`/admin/users/${id}`, body).then((r) => r.data);
+
+// The list only has a summary, so fetch each user's full record too
+export const fetchUsersDetailed = async () => {
+  const { users } = await fetchUsers();
+  return Promise.all(
+    users.map(async (s) => ({ ...s, ...(await fetchUser(s.id)), id: s.id }))
+  );
+};
