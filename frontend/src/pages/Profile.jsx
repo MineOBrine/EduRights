@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useModules } from "../context/ModulesContext";
 import { useAuth } from "../context/AuthContext";
 import { useGame } from "../context/GameContext";
+import { errorMessage } from "../api/admin";
 import AchievementGrid from "../components/AchievementGrid";
 
 const AVATARS = ["🦉", "🦊", "🐼", "🐯", "🦄", "🐙", "🐸", "🚀"];
@@ -11,16 +12,31 @@ export default function Profile() {
   const nav = useNavigate();
   const { user, logout, updateProfile } = useAuth();
   const { modules, loading, error, reload } = useModules();
-  const { name, avatar, level, points, badges, achievements, progress } = useGame();
+  const { name, avatar, level, points, badges, achievements, progress, reset } = useGame();
   const [draft, setDraft] = useState(name);
   const [saved, setSaved] = useState(false);
-  const [resetNote, setResetNote] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetMsg, setResetMsg] = useState("");
 
   const save = () => {
     if (!draft.trim()) return;
     updateProfile({ name: draft.trim() });
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
+  };
+
+  const resetProgress = async () => {
+    if (!window.confirm("Reset all your progress? Your points, level, badges and finished stories will be erased. This cannot be undone.")) return;
+    setResetting(true);
+    setResetMsg("");
+    try {
+      await reset();
+      setResetMsg("Your progress has been reset.");
+    } catch (ex) {
+      setResetMsg(errorMessage(ex));
+    } finally {
+      setResetting(false);
+    }
   };
 
   if (loading) return <div className="screen"><p>Loading…</p></div>;
@@ -76,9 +92,10 @@ export default function Profile() {
             ))}
           </div>
 
-          {/* The reset endpoint isn't built yet, so the button explains that instead of silently doing nothing */}
-          <button className="link-danger" onClick={() => setResetNote(true)}>Reset my progress</button>
-          {resetNote && <p className="note">Resetting progress isn't available yet. It will work once the server supports it.</p>}
+          <button className="link-danger" onClick={resetProgress} disabled={resetting}>
+            {resetting ? "Resetting…" : "Reset my progress"}
+          </button>
+          {resetMsg && <p className="note">{resetMsg}</p>}
         </div>
       </div>
     </div>

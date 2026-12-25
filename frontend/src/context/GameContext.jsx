@@ -174,8 +174,14 @@ function Inner({ uid, children }) {
       name: user?.name ?? "Player",
       avatar: user?.avatar ?? "🦉",
       setName: (name) => user && updateProfile({ name }),
-      // The reset endpoint isn't built yet, so this only re-reads the server's data
-      reset: async () => { setToasts([]); try { await refresh(); } catch { /* ignore */ } },
+      // Resets on the server, then re-reads the data. Errors go to the caller to show.
+      reset: async () => {
+        await api.delete("/users/me/progress", { data: { confirm: true } });
+        localStorage.removeItem(DATES_KEY);
+        setUnlockedOn({});
+        setToasts([]);
+        await refresh();
+      },
     }}>
       {children}
     </GameContext.Provider>
