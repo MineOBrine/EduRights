@@ -123,13 +123,13 @@ export default function Home() {
           const locked = gate.locked;
           return (
             <Card key={m.id} emoji={m.emoji} title={m.title} locked={locked}
-              sub={locked ? lockHint(gate, m) : `${done} of ${total} stories · ${done === total ? "Completed" : "In progress"}`}
+              sub={locked ? lockHint(gate, m) : `${done} of ${total} stories · ${done === total ? "Completed" : done ? "In progress" : "Not started"}`}
               onClick={() => nav(`/module/${m.id}`)}
               onLockedClick={() => showLocked(m)} />
           );
         })}
       </div>
-
+      
       <h2 className="sec">🏅 Achievements</h2>
       <AchievementGrid />
     </div>
