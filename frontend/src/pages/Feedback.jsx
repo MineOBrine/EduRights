@@ -39,7 +39,7 @@ export default function Feedback() {
           <label className="lbl">How was your mission?</label>
           <div className="stars">
             {[1, 2, 3, 4, 5].map((n) => (
-              <button type="button" key={n} className={n <= rating ? "on" : ""} onClick={() => setRating(n)}>★</button>
+              <button type="button" key={n} className={n <= rating ? "on" : ""} onClick={() => setRating(n)} aria-label={`${n} star${n > 1 ? "s" : ""}`} aria-pressed={n <= rating}>★</button>
             ))}
           </div>
           <textarea className="field" rows={4} maxLength={1000} placeholder="Tell us what you loved or what could be better…" value={text} onChange={(e) => setText(e.target.value)} />
