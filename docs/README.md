@@ -29,4 +29,9 @@ Runs on http://localhost:5173
 
 ## API Endpoint Log
 As you finish an endpoint, add a line here so the frontend team isn't guessing:
-- (example) `GET /api/modules` — returns list of modules, no auth needed
+GET  /api/modules                              all topics with story cards, public
+GET  /api/modules/:idOrKey                     one topic, e.g. education, public
+GET  /api/modules/:topicKey/:slug              one story, public
+GET  /api/quizzes/:moduleId/:storySlug         questions without answers, public
+POST /api/quizzes/:moduleId/:storySlug/answer  feedback for one question, login needed
+POST /api/quizzes/:moduleId/:storySlug/submit  score and points: the first completion pays in full, a replay pays only the improvement, login needed
