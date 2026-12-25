@@ -4,7 +4,7 @@ import api from "../api/axios";
 import { errorMessage } from "../api/admin";
 
 export default function Feedback() {
-  const { name, setName, reset } = useGame();
+  const { name, setName } = useGame();
   const [rating, setRating] = useState(0);
   const [text, setText] = useState("");
   const [sent, setSent] = useState(false);
@@ -47,7 +47,7 @@ export default function Feedback() {
           <button className="btn" disabled={!rating || sending}>{sending ? "Sending…" : "Send Feedback"}</button>
         </form>
       )}
-      <button className="link-danger" onClick={() => window.confirm("Reset all progress?") && reset()}>Reset my progress</button>
+      
     </div>
   );
 }
