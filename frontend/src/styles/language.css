@@ -1,0 +1,12 @@
+/* Language switcher */
+.lang-switch{display:inline-flex;gap:2px;padding:3px;border-radius:99px;background:var(--grey)}
+.lang-switch button{padding:5px 12px;border-radius:99px;font:600 14px var(--head);color:var(--muted);transition:.2s}
+.lang-switch button.on{background:var(--purple);color:#fff;box-shadow:0 2px 0 var(--purple-d)}
+.lang-switch button:focus-visible{outline:3px solid var(--yellow-d);outline-offset:2px}
+.gate-lang{position:absolute;top:18px;right:18px;z-index:5}
+
+/* Devanagari fallbacks for Hindi (the system fonts on Windows, Android and macOS cover it) */
+html[lang="hi"]{
+  --head:'Fredoka','Nirmala UI','Noto Sans Devanagari','Mangal',sans-serif;
+  --body:'Nunito','Nirmala UI','Noto Sans Devanagari','Mangal',sans-serif;
+}

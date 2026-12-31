@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import api from "../api/axios";
+import { useLanguage } from "./LanguageContext";
 
 const ModulesContext = createContext(null);
 
@@ -20,6 +21,7 @@ export function ModulesProvider({ children }) {
   const [modules, setModules] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const { t } = useLanguage();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -29,11 +31,11 @@ export function ModulesProvider({ children }) {
       const list = Array.isArray(data) ? data : data.topics ?? data.modules ?? [];
       setModules(list.map(adapt).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
     } catch {
-      setError("Can't load the scenarios. Please check your connection and try again.");
+      setError(t("modules.cantLoad"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]); // t changes when the language changes, so the list reloads in the new language
 
   useEffect(() => { load(); }, [load]);
 
