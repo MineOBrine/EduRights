@@ -14,6 +14,7 @@ require("dotenv").config();
 const mongoose = require("mongoose");
 const Module = require("../models/Module");
 const Quiz = require("../models/Quiz");
+const { loadTranslations } = require("./loadTranslations");
 
 // Frontend shape -> backend shape.
 //   module:   id, title, emoji, intro, unlockLevel, stories
@@ -46,6 +47,56 @@ const toTopics = (modules) =>
     })),
   }));
 
+// Adds translations (from seeds/data/translations) to the topics in place:
+//   module title/description/story text -> topic.languageVariants[lang]
+//   question text, options, feedback    -> story.quizTranslations[lang]
+// A translation that names a module or story that does not exist is an error,
+// which catches typos in the translation files.
+const applyTranslations = (topics, translations) => {
+  for (const { lang, modules } of translations) {
+    for (const key of Object.keys(modules)) {
+      if (!topics.some((t) => t.topicKey === key)) {
+        throw new Error(`Translation "${lang}": module "${key}" does not exist`);
+      }
+    }
+    for (const topic of topics) {
+      const t = modules[topic.topicKey];
+      if (!t) continue;
+      const translatedStories = t.stories || {};
+      for (const slug of Object.keys(translatedStories)) {
+        if (!topic.stories.some((s) => s.slug === slug)) {
+          throw new Error(`Translation "${lang}": story "${slug}" does not exist in module "${topic.topicKey}"`);
+        }
+      }
+      topic.languageVariants = topic.languageVariants || {};
+      topic.languageVariants[lang] = {
+        title: t.title,
+        description: t.description,
+        stories: Object.entries(translatedStories).map(([slug, s]) => ({
+          slug,
+          title: s.title,
+          sceneTitle: s.sceneTitle,
+          narrative: s.narrative,
+        })),
+      };
+      for (const story of topic.stories) {
+        const ts = translatedStories[story.slug];
+        if (!ts || !ts.questions) continue;
+        story.quizTranslations = story.quizTranslations || {};
+        story.quizTranslations[lang] = {
+          questions: ts.questions.map((q) => ({
+            scene: q.scene || "",
+            questionText: q.q,
+            options: q.options,
+            outcomes: q.outcomes,
+            explanation: q.why,
+          })),
+        };
+      }
+    }
+  }
+};
+
 // Create the document if it doesn't exist, otherwise update it. Uses
 // save() so the full schema validation runs on every seed.
 const upsertDoc = async (Model, filter, data) => {
@@ -76,6 +127,8 @@ const seed = async () => {
   }
 
   const topics = toTopics(source.modules);
+  const translations = await loadTranslations();
+  applyTranslations(topics, translations);
 
   await mongoose.connect(process.env.MONGO_URI);
 
@@ -94,7 +147,7 @@ const seed = async () => {
       { topicKey: topic.topicKey },
       {
         ...moduleFields,
-        stories: stories.map(({ questions, ...story }) => story),
+        stories: stories.map(({ questions, quizTranslations, ...story }) => story),
       }
     );
     console.log(`Module: ${moduleDoc.title} (unlocks at level ${moduleDoc.unlockLevel}, ${stories.length} stories)`);
@@ -103,7 +156,7 @@ const seed = async () => {
       await upsertDoc(
         Quiz,
         { moduleId: moduleDoc._id, storySlug: story.slug },
-        { questions: story.questions }
+        { questions: story.questions, translations: story.quizTranslations }
       );
       storyTotal += 1;
       console.log(`  Quiz: ${story.title} (${story.questions.length} questions)`);
@@ -113,7 +166,7 @@ const seed = async () => {
   console.log(`Seeding complete: ${topics.length} modules, ${storyTotal} stories`);
 };
 
-module.exports = { toTopics };
+module.exports = { toTopics, applyTranslations };
 
 // Only run when executed directly, not when required (e.g. by a test)
 if (require.main === module) {

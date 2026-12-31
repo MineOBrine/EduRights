@@ -2,6 +2,7 @@ const User = require("../models/User");
 const Module = require("../models/Module");
 const asyncHandler = require("../utils/asyncHandler");
 const httpError = require("../utils/httpError");
+const { SUPPORTED_LANGUAGES } = require("../config/languages");
 const BADGE_RULES = require("../config/badgeRules");
 const { storyKey } = require("../services/progressStats");
 const { resetUserProgress } = require("../services/progressService");
@@ -26,10 +27,13 @@ const getMe = asyncHandler(async (req, res) => {
 
 // PATCH /api/users/me  (only name and avatar are accepted)
 const updateMe = asyncHandler(async (req, res) => {
-  const { name, avatar } = req.body || {};
+  const { name, avatar, language } = req.body || {};
 
-  if (name === undefined && avatar === undefined) {
-    throw httpError("Nothing to update: send name and/or avatar", 400);
+  if (name === undefined && avatar === undefined && language === undefined) {
+    throw httpError("Nothing to update: send name, avatar and/or language", 400);
+  }
+  if (language !== undefined && !SUPPORTED_LANGUAGES.includes(language)) {
+    throw httpError(`Unsupported language. Use one of: ${SUPPORTED_LANGUAGES.join(", ")}`, 400);
   }
   if (name !== undefined && (typeof name !== "string" || name.trim().length < 2)) {
     throw httpError("Name must be at least 2 characters", 400);
@@ -44,6 +48,7 @@ const updateMe = asyncHandler(async (req, res) => {
   const user = await loadUser(req.userId);
   if (name !== undefined) user.name = name.trim();
   if (avatar !== undefined) user.avatar = avatar.trim();
+  if (language !== undefined) user.language = language;
 
   await user.save();
   res.status(200).json({ user });

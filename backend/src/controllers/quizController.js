@@ -3,6 +3,7 @@ const Quiz = require("../models/Quiz");
 const Module = require("../models/Module");
 const User = require("../models/User");
 const asyncHandler = require("../utils/asyncHandler");
+const { getLang } = require("../utils/lang");
 const {
   applyProgress,
   recordActivity,
@@ -29,21 +30,33 @@ const findQuiz = async (moduleId, storySlug) => {
 const isValidIndex = (value, length) =>
   Number.isInteger(value) && value >= 0 && value < length;
 
+// The translation of one question for ?lang=, or {} so every field falls back to English.
+const translationFor = (quiz, lang, index) => {
+  const t = lang && quiz.translations ? quiz.translations.get(lang) : null;
+  return (t && t.questions && t.questions[index]) || {};
+};
+const text = (translated, base) => translated || base;
+const list = (translated, base) => (translated && translated.length ? translated : base);
+
 // GET /api/quizzes/:moduleId/:storySlug
 // Questions WITHOUT correctIndex or explanation: the answer key never
 // leaves the server until the child has answered (see answerQuestion).
 const getQuiz = asyncHandler(async (req, res) => {
   const quiz = await findQuiz(req.params.moduleId, req.params.storySlug);
+  const lang = getLang(req);
 
   res.json({
     moduleId: quiz.moduleId,
     storySlug: quiz.storySlug,
-    questions: quiz.questions.map((q) => ({
-      scene: q.scene,
-      questionText: q.questionText,
-      options: q.options,
-      points: q.points,
-    })),
+    questions: quiz.questions.map((q, i) => {
+      const tq = translationFor(quiz, lang, i);
+      return {
+        scene: text(tq.scene, q.scene),
+        questionText: text(tq.questionText, q.questionText),
+        options: list(tq.options, q.options),
+        points: q.points,
+      };
+    }),
   });
 });
 
@@ -64,11 +77,15 @@ const answerQuestion = asyncHandler(async (req, res) => {
     throw httpError(400, "Invalid selectedIndex");
   }
 
+  // ?lang= translates the feedback text only; correctness always comes from the English question
+  const tq = translationFor(quiz, getLang(req), questionIndex);
+  const outcomes = list(tq.outcomes, question.outcomes);
+
   res.json({
     correct: selectedIndex === question.correctIndex,
     correctIndex: question.correctIndex,
-    outcome: question.outcomes && question.outcomes.length ? question.outcomes[selectedIndex] : null,
-    explanation: question.explanation,
+    outcome: outcomes && outcomes.length ? outcomes[selectedIndex] : null,
+    explanation: text(tq.explanation, question.explanation),
   });
 });
 

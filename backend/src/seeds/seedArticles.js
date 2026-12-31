@@ -1,6 +1,7 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
 const Article = require('../models/Article');
+const { loadTranslations } = require('./loadTranslations');
 
 const articles = [
   // FAQ
@@ -66,10 +67,17 @@ const articles = [
 
 async function run() {
   await mongoose.connect(process.env.MONGO_URI);
+  const translations = await loadTranslations();
   for (const article of articles) {
+    const update = { ...article };
+    // Translations are matched to an article by its English title
+    for (const { lang, articles: translated } of translations) {
+      const t = translated[article.title];
+      if (t) update[`translations.${lang}`] = { title: t.title, body: t.body };
+    }
     await Article.updateOne(
       { title: article.title },
-      { $set: article },
+      { $set: update },
       { upsert: true, runValidators: true }
     );
   }

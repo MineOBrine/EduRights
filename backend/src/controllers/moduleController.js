@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Module = require("../models/Module");
 const asyncHandler = require("../utils/asyncHandler");
+const { getLang } = require("../utils/lang");
 
 const httpError = (status, message) => {
   const err = new Error(message);
@@ -61,7 +62,7 @@ const toModuleSummary = (m) => ({
 // unlockLevel with the user's level to show the lock.
 const getModules = asyncHandler(async (req, res) => {
   const modules = await Module.find().sort({ order: 1 }).lean();
-  res.json(modules.map((m) => toModuleSummary(applyLanguage(m, req.query.lang))));
+  res.json(modules.map((m) => toModuleSummary(applyLanguage(m, getLang(req)))));
 });
 
 // GET /api/modules/:idOrKey
@@ -75,7 +76,7 @@ const getModule = asyncHandler(async (req, res) => {
 
   if (!mod) throw httpError(404, "Module not found");
 
-  res.json(toModuleSummary(applyLanguage(mod, req.query.lang)));
+  res.json(toModuleSummary(applyLanguage(mod, getLang(req))));
 });
 
 // GET /api/modules/:topicKey/:slug
@@ -87,7 +88,7 @@ const getStory = asyncHandler(async (req, res) => {
   const found = await Module.findOne({ topicKey: topicKey.toLowerCase() }).lean();
   if (!found) throw httpError(404, "Module not found");
 
-  const mod = applyLanguage(found, req.query.lang);
+  const mod = applyLanguage(found, getLang(req));
   const story = mod.stories.find((s) => s.slug === slug.toLowerCase());
   if (!story) throw httpError(404, "Story not found");
 

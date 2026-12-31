@@ -59,6 +59,24 @@ const questionSchema = new mongoose.Schema(
   { _id: false }
 );
 
+// A translated question. Matches the base question by position (same index),
+// so correctIndex and points always come from the English question.
+const translatedQuestionSchema = new mongoose.Schema(
+  {
+    scene: { type: String, trim: true },
+    questionText: { type: String, trim: true },
+    options: { type: [String], default: undefined },
+    outcomes: { type: [String], default: undefined },
+    explanation: { type: String, trim: true },
+  },
+  { _id: false }
+);
+
+const quizTranslationSchema = new mongoose.Schema(
+  { questions: { type: [translatedQuestionSchema], default: undefined } },
+  { _id: false }
+);
+
 // One quiz per story: identified by the module (topic) plus the story's slug.
 const quizSchema = new mongoose.Schema({
   moduleId: {
@@ -72,6 +90,12 @@ const quizSchema = new mongoose.Schema({
     trim: true,
     lowercase: true,
   },
+  // Keyed by language code, e.g. { hi: { questions: [...] } }
+  translations: {
+    type: Map,
+    of: quizTranslationSchema,
+    default: undefined,
+  },
   questions: {
     type: [questionSchema],
     validate: {
@@ -82,5 +106,26 @@ const quizSchema = new mongoose.Schema({
 });
 
 quizSchema.index({ moduleId: 1, storySlug: 1 }, { unique: true });
+
+// A translation must line up with the English quiz: same number of questions,
+// and the same number of options (and outcomes) in each question.
+quizSchema.pre("validate", function () {
+  if (!this.translations) return;
+  for (const [lang, t] of this.translations) {
+    const tq = (t && t.questions) || [];
+    if (tq.length !== this.questions.length) {
+      throw new Error(`translations.${lang}: expected ${this.questions.length} questions, got ${tq.length}`);
+    }
+    tq.forEach((q, i) => {
+      const base = this.questions[i];
+      if (q.options && q.options.length && q.options.length !== base.options.length) {
+        throw new Error(`translations.${lang}: question ${i + 1} needs ${base.options.length} options, got ${q.options.length}`);
+      }
+      if (q.outcomes && q.outcomes.length && q.outcomes.length !== base.options.length) {
+        throw new Error(`translations.${lang}: question ${i + 1} needs ${base.options.length} outcomes, got ${q.outcomes.length}`);
+      }
+    });
+  }
+});
 
 module.exports = mongoose.model("Quiz", quizSchema);
