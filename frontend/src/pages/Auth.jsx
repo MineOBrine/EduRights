@@ -2,18 +2,21 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import api from "../api/axios";
+import { useLanguage } from "../context/LanguageContext";
+import LanguageSwitcher from "../components/LanguageSwitcher";
 
 const FLOATERS = ["⭐", "📖", "🏅", "🛡️", "⚖️", "🎓"];
 
 // Pull a readable message out of an API error
-const apiMessage = (ex) =>
-  ex.response?.data?.message ||
+const apiMessage = (ex, t, ts) =>
+  ts(ex.response?.data?.message) ||
   ex.response?.data?.error ||
-  (ex.request ? "Can't reach the server. Please try again." : ex.message);
+  (ex.request ? t("common.cantReach") : ex.message);
 
 export default function Auth({ mode }) {
   const isSignup = mode === "signup";
   const { user, login } = useAuth();
+  const { t, ts } = useLanguage();
   const nav = useNavigate();
   const [f, setF] = useState({ name: "", email: "", password: "", requestedRole: "player" });
   const [err, setErr] = useState("");
@@ -47,8 +50,8 @@ export default function Auth({ mode }) {
     setBusy(true);
     try {
       if (isSignup) {
-        if (f.name.trim().length < 2) throw new Error("Please enter your name.");
-        if (f.password.length < 6) throw new Error("Password must be at least 6 characters.");
+        if (f.name.trim().length < 2) throw new Error(t("auth.errName"));
+        if (f.password.length < 6) throw new Error(t("auth.errPassword"));
         let data;
         try {
           ({ data } = await api.post("/auth/register", {
@@ -57,7 +60,7 @@ export default function Auth({ mode }) {
             password: f.password,
             requestedRole: f.requestedRole === "admin" ? "admin" : "player", // backend ignores this for now
           }));
-        } catch (ex) { throw new Error(apiMessage(ex)); }
+        } catch (ex) { throw new Error(apiMessage(ex, t, ts)); }
         login(await loadProfile(data.token, data.user), data.token);
       } else {
         const email = f.email.trim().toLowerCase();
@@ -67,7 +70,7 @@ export default function Auth({ mode }) {
         } catch (ex) {
           // Not a backend account: try the demo accounts (needed for the demo admin until the admin API exists)
           try { login({ email, password: f.password }); nav("/"); return; }
-          catch { throw new Error(apiMessage(ex)); }
+          catch { throw new Error(apiMessage(ex, t, ts)); }
         }
         login(await loadProfile(data.token, data.user), data.token);
       }
@@ -78,6 +81,7 @@ export default function Auth({ mode }) {
 
   return (
     <div className="gate">
+      <div className="gate-lang"><LanguageSwitcher /></div>
       {FLOATERS.map((e, i) => (
         <span key={i} className={`floater f${i}`} aria-hidden="true">{e}</span>
       ))}
@@ -88,20 +92,20 @@ export default function Auth({ mode }) {
           <p className="gate-brand">EduRights</p>
 
           <div className="seg">
-            <Link to="/login" className={!isSignup ? "on" : ""}>Log In</Link>
-            <Link to="/signup" className={isSignup ? "on" : ""}>Sign Up</Link>
+            <Link to="/login" className={!isSignup ? "on" : ""}>{t("auth.login")}</Link>
+            <Link to="/signup" className={isSignup ? "on" : ""}>{t("auth.signup")}</Link>
           </div>
 
-          <h1>{isSignup ? "Join the mission!" : "Welcome back!"}</h1>
-          <p className="sub">{isSignup ? "Create your account and start your first story." : "Log in to continue your mission."}</p>
+          <h1>{isSignup ? t("auth.joinMission") : t("auth.welcomeBack")}</h1>
+          <p className="sub">{isSignup ? t("auth.signupSub") : t("auth.loginSub")}</p>
 
           <form onSubmit={submit}>
             {err && <div className="error" role="alert">{err}</div>}
 
             {isSignup && (
               <>
-                <label className="lbl">I am signing up as</label>
-                <div className="role-pick" role="radiogroup" aria-label="Account type">
+                <label className="lbl">{t("auth.signingUpAs")}</label>
+                <div className="role-pick" role="radiogroup" aria-label={t("auth.accountType")}>
                   <button
                     type="button"
                     role="radio"
@@ -109,7 +113,7 @@ export default function Auth({ mode }) {
                     className={f.requestedRole === "player" ? "on" : ""}
                     onClick={() => pickRole("player")}
                   >
-                    🎮 Player
+                    {t("auth.player")}
                   </button>
                   <button
                     type="button"
@@ -118,24 +122,24 @@ export default function Auth({ mode }) {
                     className={f.requestedRole === "admin" ? "on" : ""}
                     onClick={() => pickRole("admin")}
                   >
-                    🛡️ Admin
+                    {t("auth.admin")}
                   </button>
                 </div>
                 {f.requestedRole === "admin" && (
                   <p className="role-note">
-                    Admin access needs approval. You'll start as a Player until an existing admin approves your request.
+                    {t("auth.adminNote")}
                   </p>
                 )}
 
-                <label className="lbl">Your name</label>
+                <label className="lbl">{t("auth.yourName")}</label>
                 <input className="field" value={f.name} onChange={set("name")} maxLength={20} autoComplete="name" />
               </>
             )}
 
-            <label className="lbl">Email</label>
+            <label className="lbl">{t("auth.email")}</label>
             <input className="field" type="email" required value={f.email} onChange={set("email")} autoComplete="email" />
 
-            <label className="lbl">Password</label>
+            <label className="lbl">{t("auth.password")}</label>
             <div className="pw">
               <input
                 className="field"
@@ -145,23 +149,23 @@ export default function Auth({ mode }) {
                 onChange={set("password")}
                 autoComplete={isSignup ? "new-password" : "current-password"}
               />
-              <button type="button" className="eye" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"}>
+              <button type="button" className="eye" onClick={() => setShow(!show)} aria-label={show ? t("auth.hidePassword") : t("auth.showPassword")}>
                 {show ? "🙈" : "👁️"}
               </button>
             </div>
 
             <button className="btn block" disabled={busy}>
-              {busy ? "Please wait…" : isSignup ? "Create my account 🚀" : "Let's go! 🚀"}
+              {busy ? t("auth.wait") : isSignup ? t("auth.create") : t("auth.letsGo")}
             </button>
           </form>
         </div>
 
         <div className="perks">
-          <span>📖 Story scenarios</span>
-          <span>⭐ Earn points</span>
-          <span>🏅 Collect badges</span>
+          <span>{t("auth.perk1")}</span>
+          <span>{t("auth.perk2")}</span>
+          <span>{t("auth.perk3")}</span>
         </div>
-        <p className="gate-foot">Your progress is saved on this device.</p>
+        <p className="gate-foot">{t("auth.progressSaved")}</p>
       </div>
     </div>
   );

@@ -1,9 +1,12 @@
 import { useEffect } from "react";
 import { ACHIEVEMENTS } from "../data/achievements";
 import { useGame } from "../context/GameContext";
+import { useLanguage } from "../context/LanguageContext";
+import { badgeText } from "../i18n/badges";
 
 function Toast({ id }) {
   const { dismissToast } = useGame();
+  const { t } = useLanguage();
   const a = ACHIEVEMENTS.find((x) => x.id === id);
 
   useEffect(() => {
@@ -15,9 +18,9 @@ function Toast({ id }) {
     <div className="toast" onClick={() => dismissToast(id)}>
       <span className="toast-icon">{a.icon}</span>
       <div>
-        <small>Achievement unlocked!</small>
-        <b>{a.name}</b>
-        <p>{a.description}</p>
+        <small>{t("toast.unlocked")}</small>
+        <b>{badgeText(t, a, "name")}</b>
+        <p>{badgeText(t, a, "desc")}</p>
       </div>
     </div>
   );

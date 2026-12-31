@@ -42,7 +42,13 @@ export function gateFor(modules, m, progress, level) {
 export const isLocked = (modules, m, progress, level) => gateFor(modules, m, progress, level).locked;
 
 // Short explanation of why a module is locked, for card subtitles
-export function lockHint(gate, m) {
+// t is optional: pass the translate function to get the text in the chosen language
+export function lockHint(gate, m, t) {
+  if (t) {
+    if (gate.reason === "finish") return t("gate.finishFirst", { module: gate.prev.title });
+    if (gate.reason === "score") return t("gate.scoreHint", { required: gate.required, module: gate.prev.title, score: gate.score });
+    return t("gate.unlocksAt", { level: m.unlockLevel });
+  }
   if (gate.reason === "finish") return `Finish ${gate.prev.title} first`;
   if (gate.reason === "score") return `Score ${gate.required}% in ${gate.prev.title} (you have ${gate.score}%)`;
   return `Unlocks at Level ${m.unlockLevel}`;

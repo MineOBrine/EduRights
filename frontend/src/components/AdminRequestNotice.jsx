@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
 
 const COPY = {
-  pending: { icon: "⏳", title: "Your admin request is waiting for approval", text: "An admin will review it soon. Until then, keep playing as a player." },
-  rejected: { icon: "💬", title: "Your admin request wasn't approved", text: "You can keep learning and playing as a player. Ask an admin if you have questions." },
+  pending: { icon: "⏳", title: "req.pendingTitle", text: "req.pendingText" },
+  rejected: { icon: "💬", title: "req.rejectedTitle", text: "req.rejectedText" },
 };
 
 export default function AdminRequestNotice() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [, bump] = useState(0);
 
   const info = user && user.role !== "admin" ? COPY[user.adminRequest] : null;
@@ -23,8 +25,8 @@ export default function AdminRequestNotice() {
   return (
     <div className="req-note" role="status">
       <span className="ic">{info.icon}</span>
-      <div><b>{info.title}</b><p>{info.text}</p></div>
-      <button onClick={close} aria-label="Dismiss">✕</button>
+      <div><b>{t(info.title)}</b><p>{t(info.text)}</p></div>
+      <button onClick={close} aria-label={t("common.dismiss")}>✕</button>
     </div>
   );
 }

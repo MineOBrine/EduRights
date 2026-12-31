@@ -5,12 +5,14 @@ import { useGame } from "../context/GameContext";
 import { gateFor } from "../utils/moduleGate";
 import ProgressBar from "../components/ProgressBar";
 import Card from "../components/Card";
+import { useLanguage } from "../context/LanguageContext";
 
 export default function Hub() {
   const { moduleId } = useParams();
   const nav = useNavigate();
   const { modules, loading, error, reload } = useModules();
   const { level, progress, moduleStats, showLocked } = useGame();
+  const { t } = useLanguage();
 
   const mod = modules.find((m) => m.id === moduleId);
   const locked = mod ? gateFor(modules, mod, progress, level).locked : false;
@@ -19,13 +21,13 @@ export default function Hub() {
   useEffect(() => { if (locked) showLocked(mod); }, [locked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) {
-    return <div className="screen"><p>Loading…</p></div>;
+    return <div className="screen"><p>{t("common.loading")}</p></div>;
   }
   if (error) {
     return (
       <div className="screen">
         <div className="error" role="alert">{error}</div>
-        <button className="btn" onClick={reload}>Try again</button>
+        <button className="btn" onClick={reload}>{t("common.tryAgain")}</button>
       </div>
     );
   }
@@ -35,14 +37,14 @@ export default function Hub() {
 
   return (
     <div className="screen">
-      <Link to="/scenarios" className="back">← All scenarios</Link>
+      <Link to="/scenarios" className="back">{t("mod.back")}</Link>
       <h1 className="title">{mod.title}</h1>
       <div className="panel">
         <p className="intro">{mod.intro}</p>
-        <div className="row"><b>Module Completion</b><b className="purple">{done} of {total} Done</b></div>
+        <div className="row"><b>{t("mod.completion")}</b><b className="purple">{t("mod.doneOf", { done, total })}</b></div>
         <ProgressBar value={(done / total) * 100} />
       </div>
-      <h2 className="sec">📖 Chapter Stories</h2>
+      <h2 className="sec">{t("mod.chapters")}</h2>
       <div className="grid">
         {mod.stories.map((s, i) => {
           const score = progress[s.id];
@@ -51,7 +53,7 @@ export default function Hub() {
           return (
             <Card key={s.id} title={s.title} locked={!unlocked} highlight={unlocked && !isDone}
               emoji={isDone ? "✅" : unlocked ? "📖" : "🔒"} tone={isDone ? "peach" : "lav"}
-              sub={isDone ? `Best score: ${score}% · Completed` : unlocked ? "Tap to start today! 🚀" : `Unlocks after Chapter ${i}`}
+              sub={isDone ? t("mod.bestCompleted", { score }) : unlocked ? t("mod.tapStart") : t("mod.unlocksAfter", { n: i })}
               onClick={() => nav(`/story/${mod.id}/${s.id}`)} />
           );
         })}

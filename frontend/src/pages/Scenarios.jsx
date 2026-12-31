@@ -3,20 +3,22 @@ import { useModules } from "../context/ModulesContext";
 import { useGame } from "../context/GameContext";
 import { gateFor, lockHint } from "../utils/moduleGate";
 import ProgressBar from "../components/ProgressBar";
+import { useLanguage } from "../context/LanguageContext";
 
 export default function Scenarios() {
   const nav = useNavigate();
   const { modules, loading, error, reload } = useModules();
   const { level, points, progress, moduleStats, showLocked } = useGame();
+  const { t } = useLanguage();
 
   if (loading) {
-    return <div className="screen"><p>Loading scenarios…</p></div>;
+    return <div className="screen"><p>{t("common.loadingScenariosShort")}</p></div>;
   }
   if (error) {
     return (
       <div className="screen">
         <div className="error" role="alert">{error}</div>
-        <button className="btn" onClick={reload}>Try again</button>
+        <button className="btn" onClick={reload}>{t("common.tryAgain")}</button>
       </div>
     );
   }
@@ -26,12 +28,12 @@ export default function Scenarios() {
 
   return (
     <div className="screen">
-      <h1 className="title">Scenarios 🗺️</h1>
+      <h1 className="title">{t("sc.title")}</h1>
 
       <div className="panel sc-sum">
         <div>
-          <b>{doneStories} of {totalStories} scenarios completed</b>
-          <p className="note">Level {level} · {points} points · {modules.length} modules</p>
+          <b>{t("sc.summary", { done: doneStories, total: totalStories })}</b>
+          <p className="note">{t("sc.summaryNote", { level, points, modules: modules.length })}</p>
         </div>
         <ProgressBar value={totalStories ? (doneStories / totalStories) * 100 : 0} />
       </div>
@@ -44,11 +46,11 @@ export default function Scenarios() {
         const needed = (m.unlockLevel - 1) * 100;
         const status = locked
           ? gate.reason === "score"
-            ? `🔒 Score ${gate.score}% of ${gate.required}%`
+            ? t("sc.scoreTag", { score: gate.score, required: gate.required })
             : gate.reason === "finish"
-              ? "🔒 Finish the previous module"
-              : `🔒 Locked · ${Math.max(0, needed - points)} points to go`
-          : complete ? "✅ Completed" : done ? "⭐ In progress" : "🚀 Up next";
+              ? t("sc.finishPrev")
+              : t("sc.lockedPoints", { points: Math.max(0, needed - points) })
+          : complete ? t("sc.completed") : done ? t("sc.inProgress") : t("sc.upNext");
         const cls = locked ? "is-locked" : complete ? "is-done" : "is-current";
 
         // a locked module's header is clickable and explains what is needed to open it
@@ -62,7 +64,7 @@ export default function Scenarios() {
               <div className="thumb">{m.emoji}</div>
               <div className="txt">
                 <h2>{m.title}</h2>
-                <p>{locked ? lockHint(gate, m) : `${done} of ${total} scenarios done`}</p>
+                <p>{locked ? lockHint(gate, m, t) : t("sc.scenariosDone", { done, total })}</p>
                 <ProgressBar value={total ? (done / total) * 100 : 0} />
               </div>
               <span className="tag">{status}</span>
@@ -78,13 +80,13 @@ export default function Scenarios() {
                 return (
                   <Tag key={s.id} className={`sc-story ${state}`}
                     onClick={state === "locked" ? undefined : () => nav(`/story/${m.id}/${s.id}`)}>
-                    <div className="top"><span className="em">{s.emoji}</span><small>Scenario {i + 1}</small></div>
+                    <div className="top"><span className="em">{s.emoji}</span><small>{t("sc.scenarioN", { n: i + 1 })}</small></div>
                     <h3>{s.title}</h3>
                     <p>
-                      {isDone ? `✅ Completed · best ${score}%`
-                        : open ? "🚀 Ready to play"
-                        : locked ? "🔒 Module locked"
-                        : `🔒 Finish “${m.stories[i - 1].title}” first`}
+                      {isDone ? t("sc.bestDone", { score })
+                        : open ? t("sc.ready")
+                        : locked ? t("sc.moduleLocked")
+                        : t("sc.finishFirst", { title: m.stories[i - 1].title })}
                     </p>
                   </Tag>
                 );

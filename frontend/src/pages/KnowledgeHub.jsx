@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import api from "../api/axios";
+import { useLanguage } from "../context/LanguageContext";
 
+// key is the category stored in the database (always English); label and empty are text keys
 const TABS = [
-  { key: "FAQ", label: "FAQs", icon: "❓", empty: "No FAQs yet. Check back soon!" },
-  { key: "Case Study", label: "Case Studies", icon: "📚", empty: "No case studies yet. Check back soon!" },
-  { key: "Article", label: "Articles", icon: "📰", empty: "No articles yet. Check back soon!" },
+  { key: "FAQ", label: "hub.faqs", icon: "❓", empty: "hub.emptyFaq" },
+  { key: "Case Study", label: "hub.cases", icon: "📚", empty: "hub.emptyCase" },
+  { key: "Article", label: "hub.articles", icon: "📰", empty: "hub.emptyArticle" },
 ];
 
 export default function KnowledgeHub() {
+  const { t: tr } = useLanguage(); // `t` is already used below for the tab and tag variables
   const [tab, setTab] = useState(TABS[0].key);
   const [articles, setArticles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -20,11 +23,11 @@ export default function KnowledgeHub() {
     api.get("/articles", { params: { category: tab } })
       .then(({ data }) => { if (!cancelled) setArticles(data.articles ?? []); })
       .catch(() => {
-        if (!cancelled) setError("Can't load the Knowledge Hub. Please check your connection and try again.");
+        if (!cancelled) setError(tr("hub.cantLoad"));
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [tab]);
+  }, [tab, tr]); // reloads in the new language when it changes
 
   useEffect(() => load(), [load]);
 
@@ -32,10 +35,10 @@ export default function KnowledgeHub() {
 
   return (
     <div className="screen">
-      <h1 className="title">Knowledge Hub 📚</h1>
-      <p className="intro">Learn more about children's rights with answers to common questions, real-life case studies and helpful articles.</p>
+      <h1 className="title">{tr("hub.title")}</h1>
+      <p className="intro">{tr("hub.intro")}</p>
 
-      <div className="kh-tabs" role="tablist" aria-label="Knowledge Hub sections">
+      <div className="kh-tabs" role="tablist" aria-label={tr("hub.sections")}>
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -44,20 +47,20 @@ export default function KnowledgeHub() {
             className={tab === t.key ? "on" : ""}
             onClick={() => setTab(t.key)}
           >
-            <span aria-hidden="true">{t.icon}</span> {t.label}
+            <span aria-hidden="true">{t.icon}</span> {tr(t.label)}
           </button>
         ))}
       </div>
 
       {loading ? (
-        <p>Loading…</p>
+        <p>{tr("common.loading")}</p>
       ) : error ? (
         <div>
           <div className="error" role="alert">{error}</div>
-          <button className="btn" onClick={load}>Try again</button>
+          <button className="btn" onClick={load}>{tr("common.tryAgain")}</button>
         </div>
       ) : articles.length === 0 ? (
-        <div className="panel"><p className="note">{current.empty}</p></div>
+        <div className="panel"><p className="note">{tr(current.empty)}</p></div>
       ) : (
         <div className="kh-list">
           {articles.map((a) => (

@@ -3,10 +3,12 @@ import { useGame } from "../context/GameContext";
 import { useModules } from "../context/ModulesContext";
 import { gateFor } from "../utils/moduleGate";
 import ProgressBar from "./ProgressBar";
+import { useLanguage } from "../context/LanguageContext";
 
 export default function LockedModal() {
   const { lockedModule: m, closeLocked, points, level, progress } = useGame();
   const { modules } = useModules();
+  const { t } = useLanguage();
 
   // press Esc to close
   useEffect(() => {
@@ -25,26 +27,26 @@ export default function LockedModal() {
   let view;
   if (gate.reason === "finish") {
     view = {
-      msg: `Finish every story in ${gate.prev.title} first. Then your score decides whether ${m.title} opens.`,
-      stats: [[gate.done, "Stories done"], [gate.total, "Stories needed"], [gate.total - gate.done, "Still to go"]],
+      msg: t("lock.finishMsg", { prev: gate.prev.title, module: m.title }),
+      stats: [[gate.done, t("lock.storiesDone")], [gate.total, t("lock.storiesNeeded")], [gate.total - gate.done, t("lock.stillToGo")]],
       pct: (gate.done / gate.total) * 100,
-      hint: `Play all ${gate.total} stories in ${gate.prev.title} to continue.`,
+      hint: t("lock.finishHint", { total: gate.total, prev: gate.prev.title }),
     };
   } else if (gate.reason === "score") {
     view = {
-      msg: `Your score in ${gate.prev.title} is ${gate.score}%, but you need ${gate.required}% to open ${m.title}. That's ${gate.needed} more points. Replay its stories to improve your best scores!`,
-      stats: [[`${gate.score}%`, "Your score"], [`${gate.required}%`, "Minimum needed"], [gate.needed, "Points to go"]],
+      msg: t("lock.scoreMsg", { prev: gate.prev.title, score: gate.score, required: gate.required, module: m.title, needed: gate.needed }),
+      stats: [[`${gate.score}%`, t("lock.yourScore")], [`${gate.required}%`, t("lock.minNeeded")], [gate.needed, t("lock.pointsToGo")]],
       pct: (gate.score / gate.required) * 100,
-      hint: `Reach ${gate.required}% in ${gate.prev.title} to open ${m.title}.`,
+      hint: t("lock.scoreHint", { required: gate.required, prev: gate.prev.title, module: m.title }),
     };
   } else {
     const needed = (m.unlockLevel - 1) * 100; // points required for that level
     const left = Math.max(0, needed - points);
     view = {
-      msg: "You haven't earned enough points to unlock the next level yet. Keep playing to earn more points!",
-      stats: [[points, "Your points"], [needed, "Points needed"], [left, "Still to go"]],
+      msg: t("lock.levelMsg"),
+      stats: [[points, t("lock.yourPoints")], [needed, t("lock.pointsNeeded")], [left, t("lock.stillToGo")]],
       pct: needed ? (points / needed) * 100 : 0,
-      hint: `Reach Level ${m.unlockLevel} to open ${m.title}.`,
+      hint: t("lock.levelHint", { level: m.unlockLevel, module: m.title }),
     };
   }
 
@@ -52,7 +54,7 @@ export default function LockedModal() {
     <div className="modal-back" onClick={closeLocked}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="lock-title" onClick={(e) => e.stopPropagation()}>
         <div className="modal-icon">🔒</div>
-        <h2 id="lock-title">{m.title} is still locked</h2>
+        <h2 id="lock-title">{t("lock.title", { module: m.title })}</h2>
         <p className="modal-msg">{view.msg}</p>
 
         <div className="pts">
@@ -63,7 +65,7 @@ export default function LockedModal() {
         <ProgressBar value={Math.min(100, view.pct)} />
         <small>{view.hint}</small>
 
-        <button className="btn" onClick={closeLocked} autoFocus>Got it, keep playing!</button>
+        <button className="btn" onClick={closeLocked} autoFocus>{t("lock.gotIt")}</button>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import api from "../api/axios";
 import { useAuth } from "./AuthContext";
+import { useLanguage } from "./LanguageContext";
 import { ACHIEVEMENTS, dayKey } from "../data/achievements";
 
 // Icons stay in the frontend, keyed by badge id
@@ -31,6 +32,7 @@ const GameContext = createContext(null);
 // The key prop remounts Inner when the logged-in user changes, so each user loads their own data.
 export function GameProvider({ children }) {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const uid = user?.id ?? "guest";
   return <Inner key={uid} uid={uid}>{children}</Inner>;
 }
@@ -139,13 +141,13 @@ function Inner({ uid, children }) {
   const tally = { correct: data.totals?.answersRight ?? 0, total: 0 };
 
   if (status === "loading") {
-    return <div className="screen"><p>Loading your progress…</p></div>;
+    return <div className="screen"><p>{t("common.loadingProgress")}</p></div>;
   }
   if (status === "error") {
     return (
       <div className="screen">
-        <div className="error" role="alert">Can't load your progress. Please check your connection and try again.</div>
-        <button className="btn" onClick={start}>Try again</button>
+        <div className="error" role="alert">{t("progress.cantLoad")}</div>
+        <button className="btn" onClick={start}>{t("common.tryAgain")}</button>
       </div>
     );
   }

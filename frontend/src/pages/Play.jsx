@@ -6,12 +6,14 @@ import { useModules } from "../context/ModulesContext";
 import { useGame } from "../context/GameContext";
 import { gateFor } from "../utils/moduleGate";
 import ProgressBar from "../components/ProgressBar";
+import { useLanguage } from "../context/LanguageContext";
 
 export default function Play() {
   const { moduleId, storyId } = useParams(); // moduleId = topicKey, storyId = story slug
   const { logout } = useAuth();
   const { modules, loading: modulesLoading, error: modulesError, reload } = useModules();
   const { level, badges, progress, showLocked, afterSubmit } = useGame();
+  const { t, ts } = useLanguage();
 
   const [story, setStory] = useState(null);
   const [questions, setQuestions] = useState([]);
@@ -52,11 +54,11 @@ export default function Play() {
       .catch((ex) => {
         if (cancelled) return;
         if (ex.response?.status === 404) setNotFound(true);
-        else setError("Can't load this quiz. Please check your connection and try again.");
+        else setError(t("play.cantLoad"));
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [modId, moduleId, storyId]);
+  }, [modId, moduleId, storyId, t]); // reloads in the new language when it changes
 
   useEffect(() => load(), [load]);
 
@@ -65,11 +67,11 @@ export default function Play() {
     if (status === 401) { logout(); return; }
     if (status === 403) {
       showLocked(mod);
-      setNotice(ex.response?.data?.message || "This topic is still locked.");
+      setNotice(ts(ex.response?.data?.message) || t("play.stillLocked"));
       return;
     }
-    if (!ex.response) { setNotice("Can't reach the server. Please try again."); return; }
-    setNotice(ex.response?.data?.message || "Something went wrong. Please try again.");
+    if (!ex.response) { setNotice(t("common.cantReach")); return; }
+    setNotice(ts(ex.response?.data?.message) || t("common.somethingWrong"));
   };
 
   const checkAnswer = async () => {
@@ -112,24 +114,24 @@ export default function Play() {
   };
 
   // ---------- loading / error / guards (after all hooks) ----------
-  if (modulesLoading) return <div className="screen"><p>Loading…</p></div>;
+  if (modulesLoading) return <div className="screen"><p>{t("common.loading")}</p></div>;
   if (modulesError) {
     return (
       <div className="screen">
         <div className="error" role="alert">{modulesError}</div>
-        <button className="btn" onClick={reload}>Try again</button>
+        <button className="btn" onClick={reload}>{t("common.tryAgain")}</button>
       </div>
     );
   }
   if (!mod) return <Navigate to="/" replace />;
   if (gateLocked) return <Navigate to="/scenarios" replace />;
   if (notFound) return <Navigate to="/" replace />;
-  if (loading) return <div className="screen"><p>Loading your quiz…</p></div>;
+  if (loading) return <div className="screen"><p>{t("play.loading")}</p></div>;
   if (error) {
     return (
       <div className="screen">
         <div className="error" role="alert">{error}</div>
-        <button className="btn" onClick={load}>Try again</button>
+        <button className="btn" onClick={load}>{t("common.tryAgain")}</button>
       </div>
     );
   }
@@ -149,50 +151,50 @@ export default function Play() {
     // first unfinished story of the next module (or its first story if all are done)
     const target = nextMod && (nextMod.stories.find((st) => progress[st.id] === undefined) ?? nextMod.stories[0]);
 
-    let moduleMsg = "You finished every story in this module. Ready for the next one?";
-    if (!nextMod) moduleMsg = "You've finished every module. Amazing work!";
+    let moduleMsg = t("play.moduleDoneDefault");
+    if (!nextMod) moduleMsg = t("play.allDone");
     else if (nextGate?.reason === "score") {
-      moduleMsg = `Your score in this module is ${nextGate.score}%. You need ${nextGate.required}% to open ${nextMod.title}, which is ${nextGate.needed} more points. Replay your stories to improve your best scores!`;
+      moduleMsg = t("play.scoreGate", { score: nextGate.score, required: nextGate.required, next: nextMod.title, needed: nextGate.needed });
     } else if (nextGate?.reason === "level") {
-      moduleMsg = `Great score! Earn a few more points to reach Level ${nextMod.unlockLevel} and open ${nextMod.title}.`;
+      moduleMsg = t("play.levelGate", { level: nextMod.unlockLevel, next: nextMod.title });
     }
 
     return (
       <div className="screen center">
-        <Link to="/" className="back">← Back to Dashboard</Link>
+        <Link to="/" className="back">{t("play.backDashboard")}</Link>
         <div className="trophy">{result.perfectScore ? "🏆" : s >= 50 ? "🌟" : "💪"}</div>
-        <h1 className="win">{s === 100 ? "Woohoo! Perfect score! 🎉" : s >= 50 ? "Nice work! 🎉" : "Good try! Let's practise"}</h1>
-        <p className="intro">You got {result.correctCount} of {n} right.</p>
+        <h1 className="win">{s === 100 ? t("play.perfect") : s >= 50 ? t("play.nice") : t("play.goodTry")}</h1>
+        <p className="intro">{t("play.gotRight", { correct: result.correctCount, total: n })}</p>
         <div className="reward">
-          <div><b>+{earned}</b><span>POINTS</span></div>
-          <div><b>{result.level}</b><span>LEVEL</span></div>
-          <div><b>{badges.length}</b><span>BADGES</span></div>
+          <div><b>+{earned}</b><span>{t("play.points")}</span></div>
+          <div><b>{result.level}</b><span>{t("play.level")}</span></div>
+          <div><b>{badges.length}</b><span>{t("play.badges")}</span></div>
         </div>
         {!result.isFirstCompletion && (
-          <p className="note">Replays don't earn extra points, but your best score is kept.</p>
+          <p className="note">{earned > 0 ? t("play.beatBest") : t("play.replayNote")}</p>
         )}
 
         {showModuleEnd && (
           <div className="module-done">
-            <b>{nextGate?.reason === "score" ? `📘 You've played every story in ${mod.title}` : `🎉 Module complete: ${mod.title}!`}</b>
+            <b>{nextGate?.reason === "score" ? t("play.playedAll", { module: mod.title }) : t("play.moduleComplete", { module: mod.title })}</b>
             <p>{moduleMsg}</p>
           </div>
         )}
 
         <div className="actions">
           {nextInModule ? (
-            <Link className="btn" to={`/story/${mod.id}/${nextInModule.slug}`}>Next Scenario →</Link>
+            <Link className="btn" to={`/story/${mod.id}/${nextInModule.slug}`}>{t("play.nextScenario")}</Link>
           ) : showModuleEnd && nextMod ? (
             <>
               {nextLocked
-                ? <button className="btn" onClick={() => showLocked(nextMod)}>🔒 Next module: {nextMod.title}</button>
-                : <Link className="btn" to={`/story/${nextMod.id}/${target.id}`}>Start next module: {nextMod.emoji} {nextMod.title} →</Link>}
-              <Link className="btn ghost" to={`/module/${mod.id}`}>Back to Module</Link>
+                ? <button className="btn" onClick={() => showLocked(nextMod)}>{t("play.nextModuleLocked", { module: nextMod.title })}</button>
+                : <Link className="btn" to={`/story/${nextMod.id}/${target.id}`}>{t("play.startNext", { emoji: nextMod.emoji, module: nextMod.title })}</Link>}
+              <Link className="btn ghost" to={`/module/${mod.id}`}>{t("play.backToModule")}</Link>
             </>
           ) : (
-            <Link className="btn" to={`/module/${mod.id}`}>Back to Module →</Link>
+            <Link className="btn" to={`/module/${mod.id}`}>{t("play.backToModuleArrow")}</Link>
           )}
-          <button className="btn ghost" onClick={retry}>Try again</button>
+          <button className="btn ghost" onClick={retry}>{t("common.tryAgain")}</button>
         </div>
       </div>
     );
@@ -205,13 +207,13 @@ export default function Play() {
 
   return (
     <div className="screen">
-      <Link to={`/story/${mod.id}/${storyId}`} className="back">← Back to story</Link>
+      <Link to={`/story/${mod.id}/${storyId}`} className="back">{t("play.backToStory")}</Link>
       <div className="play-grid">
         <aside className="recap">
           <span className="pill">{mod.title}</span>
           <h2>{story.title}</h2>
           <p>{story.narrative}</p>
-          <p className="qcount">Question {i + 1} of {n} ⭐</p>
+          <p className="qcount">{t("play.questionOf", { n: i + 1, total: n })}</p>
           <ProgressBar value={((i + (checked ? 1 : 0)) / n) * 100} />
         </aside>
         <section>
@@ -232,16 +234,16 @@ export default function Play() {
           </div>
           {checked && (
             <div className={`feedback ${feedback.correct ? "good" : "bad"}`}>
-              <b>{feedback.correct ? "Woohoo! You got it right! 🎉" : "Not quite 🤔"}</b>
+              <b>{feedback.correct ? t("play.right") : t("play.notQuite")}</b>
               {feedback.outcome && <p className="outcome">{feedback.outcome}</p>}
               <p>{feedback.explanation}</p>
             </div>
           )}
           {notice && <div className="error" role="alert">{notice}</div>}
           {!checked
-            ? <button className="btn" disabled={picked === null || busy} onClick={checkAnswer}>{busy ? "Checking…" : "Submit Answer"}</button>
+            ? <button className="btn" disabled={picked === null || busy} onClick={checkAnswer}>{busy ? t("play.checking") : t("play.submitAnswer")}</button>
             : <button className="btn" disabled={busy} onClick={next}>
-                {busy ? "Saving…" : i + 1 < n ? "Next Question →" : "See Results →"}
+                {busy ? t("play.saving") : i + 1 < n ? t("play.nextQuestion") : t("play.seeResults")}
               </button>}
         </section>
       </div>

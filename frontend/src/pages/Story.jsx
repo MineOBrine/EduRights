@@ -4,11 +4,13 @@ import api from "../api/axios";
 import { useModules } from "../context/ModulesContext";
 import { useGame } from "../context/GameContext";
 import { gateFor } from "../utils/moduleGate";
+import { useLanguage } from "../context/LanguageContext";
 
 export default function Story() {
   const { moduleId, storyId } = useParams(); // moduleId = topicKey, storyId = story slug
   const { modules } = useModules();
   const { level, progress, showLocked } = useGame();
+  const { t } = useLanguage();
   const [data, setData] = useState(null); // { module, story }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -24,11 +26,11 @@ export default function Story() {
       .catch((ex) => {
         if (cancelled) return;
         if (ex.response?.status === 404) setNotFound(true);
-        else setError("Can't load this story. Please check your connection and try again.");
+        else setError(t("story.cantLoad"));
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [moduleId, storyId]);
+  }, [moduleId, storyId, t]); // reloads in the new language when it changes
 
   useEffect(() => load(), [load]);
 
@@ -40,12 +42,12 @@ export default function Story() {
 
   if (locked) return <Navigate to="/scenarios" replace />;
   if (notFound) return <Navigate to="/" replace />;
-  if (loading) return <div className="screen"><p>Loading story…</p></div>;
+  if (loading) return <div className="screen"><p>{t("story.loading")}</p></div>;
   if (error) {
     return (
       <div className="screen">
         <div className="error" role="alert">{error}</div>
-        <button className="btn" onClick={load}>Try again</button>
+        <button className="btn" onClick={load}>{t("common.tryAgain")}</button>
       </div>
     );
   }
@@ -56,7 +58,7 @@ export default function Story() {
 
   return (
     <div className="screen">
-      <Link to={`/module/${mod.topicKey}`} className="back">← Back to {mod.title}</Link>
+      <Link to={`/module/${mod.topicKey}`} className="back">{t("story.back", { title: mod.title })}</Link>
       <div className="story-grid">
         {/* Stays blank if the picture file doesn't exist in public/art */}
         <div className="art-frame" role="img" aria-label={story.sceneTitle}>
@@ -72,7 +74,7 @@ export default function Story() {
           <span className="pill">{mod.title}</span>
           <h1 className="title">{story.sceneTitle}</h1>
           <p className="lead">{story.narrative}</p>
-          <Link to={`/play/${mod.topicKey}/${story.slug}`} className="btn">Make your choice →</Link>
+          <Link to={`/play/${mod.topicKey}/${story.slug}`} className="btn">{t("story.makeChoice")}</Link>
         </div>
       </div>
     </div>

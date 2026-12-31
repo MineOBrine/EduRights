@@ -2,9 +2,11 @@ import { useState } from "react";
 import { useGame } from "../context/GameContext";
 import api from "../api/axios";
 import { errorMessage } from "../api/admin";
+import { useLanguage } from "../context/LanguageContext";
 
 export default function Feedback() {
   const { name, setName } = useGame();
+  const { t } = useLanguage();
   const [rating, setRating] = useState(0);
   const [text, setText] = useState("");
   const [sent, setSent] = useState(false);
@@ -27,24 +29,24 @@ export default function Feedback() {
 
   return (
     <div className="screen white">
-      <h1 className="title">Feedback</h1>
+      <h1 className="title">{t("fb.title")}</h1>
       <div className="panel">
-        <label className="lbl">Your name</label>
+        <label className="lbl">{t("auth.yourName")}</label>
         <input className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} />
       </div>
       {sent ? (
-        <div className="panel center"><h2>Thank you! 💜</h2><p className="intro">Your feedback helps us improve.</p></div>
+        <div className="panel center"><h2>{t("fb.thanks")}</h2><p className="intro">{t("fb.helps")}</p></div>
       ) : (
         <form className="panel" onSubmit={submit}>
-          <label className="lbl">How was your mission?</label>
+          <label className="lbl">{t("fb.how")}</label>
           <div className="stars">
             {[1, 2, 3, 4, 5].map((n) => (
-              <button type="button" key={n} className={n <= rating ? "on" : ""} onClick={() => setRating(n)} aria-label={`${n} star${n > 1 ? "s" : ""}`} aria-pressed={n <= rating}>★</button>
+              <button type="button" key={n} className={n <= rating ? "on" : ""} onClick={() => setRating(n)} aria-label={n === 1 ? t("fb.star1") : t("fb.starN", { n })} aria-pressed={n <= rating}>★</button>
             ))}
           </div>
-          <textarea className="field" rows={4} maxLength={1000} placeholder="Tell us what you loved or what could be better…" value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea className="field" rows={4} maxLength={1000} placeholder={t("fb.placeholder")} value={text} onChange={(e) => setText(e.target.value)} />
           {error && <p className="intro">{error}</p>}
-          <button className="btn" disabled={!rating || sending}>{sending ? "Sending…" : "Send Feedback"}</button>
+          <button className="btn" disabled={!rating || sending}>{sending ? t("fb.sending") : t("fb.send")}</button>
         </form>
       )}
       

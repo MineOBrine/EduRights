@@ -14,8 +14,8 @@ export const TRUSTED_TIPS = [
 export const FAQ = [
   { q: "How do I earn points?", a: "You earn 20 points for every right answer. Replaying a story only earns points when you beat your best score." },
   { q: "How do levels work?", a: "Every 100 points takes you up one level." },
-  { q: "Why is a chapter or scenario locked?", a: "Chapters open one after another, so finish the one before it. Some scenarios also open when you reach a higher level." },
+  { q: "Why is a chapter or scenario locked?", a: "Modules open one after another. To open the next one, finish every story in the module before it with a score of at least 60%, and reach the level it needs." },
   { q: "What is the learning streak?", a: "Finish a story on a day and that day counts. Do it on 7 days in a row to earn the 🔥 badge. If you miss a day, the streak starts again." },
   { q: "I picked a wrong answer. What now?", a: "That's okay! Read the explanation and try the story again. The game keeps your best score." },
-  { q: "Will my progress be saved?", a: "Yes, it is saved on this device for your account. Please don't clear your browser data." },
+  { q: "Will my progress be saved?", a: "Yes, your progress is saved to your account, so you can carry on from any device." },
 ];

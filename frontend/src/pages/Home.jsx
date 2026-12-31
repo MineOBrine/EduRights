@@ -5,6 +5,7 @@ import { gateFor, lockHint } from "../utils/moduleGate";
 import ProgressBar from "../components/ProgressBar";
 import Card from "../components/Card";
 import AchievementGrid from "../components/AchievementGrid";
+import { useLanguage } from "../context/LanguageContext";
 
 // Short names for the quest button, for modules whose titles are too long
 const QUEST_NAMES = {
@@ -17,15 +18,16 @@ export default function Home() {
   const nav = useNavigate();
   const { modules, loading, error, reload } = useModules();
   const { name, level, points, badges, progress, moduleStats, showLocked } = useGame();
+  const { t } = useLanguage();
 
   if (loading) {
-    return <div className="screen"><p>Loading your scenarios…</p></div>;
+    return <div className="screen"><p>{t("common.loadingScenarios")}</p></div>;
   }
   if (error) {
     return (
       <div className="screen">
         <div className="error" role="alert">{error}</div>
-        <button className="btn" onClick={reload}>Try again</button>
+        <button className="btn" onClick={reload}>{t("common.tryAgain")}</button>
       </div>
     );
   }
@@ -53,14 +55,17 @@ export default function Home() {
   const hasStarted = Object.keys(progress).length > 0;
   let quest = null;
   if (cont) {
-    const theme = QUEST_NAMES[cont.m.id] ?? cont.m.title.replace(/^Right to /i, ""); // "Right to Safety" -> "Safety"
+    // the short topic name comes from the text file (works in every language); other modules fall back to the title
+    const themeKey = `quest.theme.${cont.m.id}`;
+    const themed = t(themeKey);
+    const theme = themed !== themeKey ? themed : (QUEST_NAMES[cont.m.id] ?? cont.m.title.replace(/^Right to /i, "")); // "Right to Safety" -> "Safety"
     const doneInModule = moduleStats(cont.m).done;
     if (!hasStarted) {
-      quest = { tag: "🚀 Your adventure begins!", main: `Unlock the ${theme} Quest` };
+      quest = { tag: t("home.tagBegin"), main: t("home.mainBegin", { theme }) };
     } else if (doneInModule === 0) {
-      quest = { tag: "🎉 New quest unlocked!", main: `Enter the ${theme} Quest` };
+      quest = { tag: t("home.tagNew"), main: t("home.mainNew", { theme }) };
     } else {
-      quest = { tag: "🔥 Quest in progress", main: `Continue the ${theme} Quest` };
+      quest = { tag: t("home.tagProgress"), main: t("home.mainProgress", { theme }) };
     }
   }
 
@@ -68,13 +73,13 @@ export default function Home() {
     <div className="screen">
       <section className="hero">
         <div>
-          <h1>Hi, {name}! 👋</h1>
-          <p>Ready for today's mission?</p>
+          <h1>{t("home.hi", { name })}</h1>
+          <p>{t("home.ready")}</p>
           {cont ? (
             <Link
               className="btn yellow quest-btn"
               to={`/story/${cont.m.id}/${cont.s.id}`}
-              title={`Next scene: ${cont.s.title}`}
+              title={t("home.nextScene", { title: cont.s.title })}
             >
               <span className="quest-icon" aria-hidden="true">{cont.m.emoji}</span>
               <span className="quest-text">
@@ -87,35 +92,35 @@ export default function Home() {
             <Link className="btn yellow quest-btn" to={`/module/${blocked.g.prev.id}`}>
               <span className="quest-icon" aria-hidden="true">{blocked.g.prev.emoji}</span>
               <span className="quest-text">
-                <small>💪 Almost there!</small>
-                <strong>Improve your score to unlock {blocked.m.title}</strong>
+                <small>{t("home.almost")}</small>
+                <strong>{t("home.improve", { module: blocked.m.title })}</strong>
               </span>
               <span className="quest-go" aria-hidden="true">→</span>
             </Link>
           ) : (
-            <b>All unlocked stories complete! 🎉</b>
+            <b>{t("home.allDone")}</b>
           )}
         </div>
         <div className="hero-level">
-          <b>Level {level}</b>
+          <b>{t("home.level", { level })}</b>
           <ProgressBar value={points % 100} />
-          <small>{100 - (points % 100)} points to Level {level + 1}</small>
+          <small>{t("home.pointsTo", { points: 100 - (points % 100), next: level + 1 })}</small>
         </div>
       </section>
 
       <div className="tiles">
-        {[["Level", level], ["Points", points], ["Badges", badges.length], ["Stories done", Object.keys(progress).length]].map(([l, v]) => (
-          <div className="tile" key={l}><b>{v}</b><span>{l}</span></div>
+        {[["tile.level", level], ["tile.points", points], ["tile.badges", badges.length], ["tile.stories", Object.keys(progress).length]].map(([l, v]) => (
+          <div className="tile" key={l}><b>{v}</b><span>{t(l)}</span></div>
         ))}
       </div>
 
       <Link to="/help" className="help-banner">
         <span>💬</span>
-        <div><b>Need help?</b><p>Stuck in the game or feeling worried? We're here for you.</p></div>
+        <div><b>{t("home.needHelp")}</b><p>{t("home.needHelpText")}</p></div>
         <span className="arrow">→</span>
       </Link>
 
-      <h2 className="sec">✨ Scenarios</h2>
+      <h2 className="sec">{t("home.scenarios")}</h2>
       <div className="grid">
         {modules.map((m) => {
           const { done, total } = moduleStats(m);
@@ -123,14 +128,14 @@ export default function Home() {
           const locked = gate.locked;
           return (
             <Card key={m.id} emoji={m.emoji} title={m.title} locked={locked}
-              sub={locked ? lockHint(gate, m) : `${done} of ${total} stories · ${done === total ? "Completed" : done ? "In progress" : "Not started"}`}
+              sub={locked ? lockHint(gate, m, t) : t("home.moduleSub", { done, total, status: done === total ? t("status.completed") : done ? t("status.inProgress") : t("status.notStarted") })}
               onClick={() => nav(`/module/${m.id}`)}
               onLockedClick={() => showLocked(m)} />
           );
         })}
       </div>
       
-      <h2 className="sec">🏅 Achievements</h2>
+      <h2 className="sec">{t("home.achievements")}</h2>
       <AchievementGrid />
     </div>
   );

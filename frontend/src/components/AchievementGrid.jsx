@@ -1,11 +1,14 @@
 import { useGame } from "../context/GameContext";
 import ProgressBar from "./ProgressBar";
+import { useLanguage } from "../context/LanguageContext";
+import { badgeText } from "../i18n/badges";
 
-const pretty = (key) =>
-  new Date(`${key}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const pretty = (key, locale) =>
+  new Date(`${key}T00:00:00`).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
 
 export default function AchievementGrid() {
   const { achievements } = useGame();
+  const { t, locale } = useLanguage();
   return (
     <div className="ach-grid">
       {achievements.map((a) => (
@@ -15,14 +18,14 @@ export default function AchievementGrid() {
             {!a.isUnlocked && <span className="lock">🔒</span>}
           </div>
           <div className="ach-body">
-            <h3>{a.name}</h3>
-            <p>{a.description}</p>
+            <h3>{badgeText(t, a, "name")}</h3>
+            <p>{badgeText(t, a, "desc")}</p>
             {a.isUnlocked ? (
-              <span className="ach-status done">✓ Unlocked · {pretty(a.unlockedOn)}</span>
+              <span className="ach-status done">{t("ach.unlocked", { date: pretty(a.unlockedOn, locale) })}</span>
             ) : (
               <>
                 <ProgressBar value={(a.current / a.target) * 100} />
-                <span className="ach-status">Locked · {a.current} / {a.target}</span>
+                <span className="ach-status">{t("ach.locked", { current: a.current, target: a.target })}</span>
               </>
             )}
           </div>
