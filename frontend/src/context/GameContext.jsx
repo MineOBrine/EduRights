@@ -141,13 +141,13 @@ function Inner({ uid, children }) {
   const tally = { correct: data.totals?.answersRight ?? 0, total: 0 };
 
   if (status === "loading") {
-    return <div className="screen"><p>{t("common.loadingProgress")}</p></div>;
+    return <div className="screen"><p>{("common.loadingProgress")}</p></div>;
   }
   if (status === "error") {
     return (
       <div className="screen">
-        <div className="error" role="alert">{t("progress.cantLoad")}</div>
-        <button className="btn" onClick={start}>{t("common.tryAgain")}</button>
+        <div className="error" role="alert">{("progress.cantLoad")}</div>
+        <button className="btn" onClick={start}>{("common.tryAgain")}</button>
       </div>
     );
   }
